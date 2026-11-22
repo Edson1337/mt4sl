@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# DexAvatar (WACV 2026) e suas dependências: ambientes dexavatar, smpler_x e sapiens_lite, checkpoints e modelos.
+# Os modelos licenciados (SMPL-X e MANO) precisam ser baixados manualmente com a SUA conta; o script avisa onde colocar.
+set -euo pipefail
+source "$(conda info --base)/etc/profile.d/conda.sh"
+cd "$HOME/ferramentas"
+# compilação das extensões CUDA (torch-mesh-isect, detectron2) com o gcc 12, aceito pelo nvcc 12.1
+export CC=gcc-12 CXX=g++-12 CUDAHOSTCXX=/usr/bin/g++-12 NVCC_PREPEND_FLAGS="-ccbin /usr/bin/g++-12"
+export CONDA_ALWAYS_YES=true   # o script do DexAvatar chama "conda install" sem -y
+export TORCH_CUDA_ARCH_LIST="8.6"   # RTX A4000 (Ampere); compila só para esta arquitetura, mais rápido
+
+[ -d DexAvatar ] || git clone https://github.com/kaustesseract/DexAvatar.git
+cd DexAvatar
+
+# --- Sapiens: o DexAvatar aponta para o commit 08dce79 do repositório da Meta (submódulo sem URL registrada)
+if [ ! -f sapiens/lite/demo/vis_pose.py ]; then
+  rm -rf sapiens && git clone https://github.com/facebookresearch/sapiens.git sapiens
+  git -C sapiens checkout 08dce797f7b40f5b41388f518cac85535c3f5d13
+fi
+
+# --- ambiente principal do DexAvatar (Python 3.10, PyTorch 2.1.1, CUDA 12.1; compila extensões, demora)
+if ! conda env list | grep -q "^dexavatar "; then
+  conda create -n dexavatar -y python=3.10
+  conda activate dexavatar
+  bash scripts/env_install.sh
+  bash scripts/bug_fix_dexavatar.sh
+  conda deactivate
+fi
+
+# --- SMPLer-X (Python 3.8, PyTorch 1.12, mmcv-full 1.7.1). O README do DexAvatar cita preprocess/SMPLer-X,
+#     mas a pasta fica na raiz do repositório.
+if ! conda env list | grep -q "^smpler_x "; then
+  conda create -n smpler_x python=3.8 -y
+  conda activate smpler_x
+  pip install torch==1.12.0+cu116 torchvision==0.13.0+cu116 --extra-index-url https://download.pytorch.org/whl/cu116
+  pip install mmcv-full==1.7.1 -f https://download.openmmlab.com/mmcv/dist/cu116/torch1.12.0/index.html
+  pip install -r SMPLer-X/requirements.txt
+  (cd SMPLer-X/main/transformer_utils && pip install -v -e .)
+  pip install setuptools==69.5.1 yapf==0.40.1 numpy==1.23.5
+  conda deactivate
+fi
+
+# --- Sapiens lite (PyTorch >= 2.2); roda sem detector, pois há uma pessoa por quadro
+if ! conda env list | grep -q "^sapiens_lite "; then
+  conda create -n sapiens_lite python=3.10 -y
+  conda activate sapiens_lite
+  conda install -y pytorch torchvision torchaudio pytorch-cuda=12.1 -c pytorch -c nvidia
+  pip install opencv-python tqdm json-tricks
+  conda deactivate
+fi
+
+# --- checkpoints públicos
+conda activate mt4sl
+mkdir -p checkpoints dexavatar_fitting/smplifyx
+[ -f checkpoints/smpler_x_h32.pth.tar ] || gdown --folder https://drive.google.com/drive/folders/14Ih24pe0fuj6kK1YI03D_w6UAIrsDfFw -O checkpoints_drive || true
+[ -d dexavatar_fitting/smplifyx/signbposer ] || gdown --folder https://drive.google.com/drive/folders/1GVftC_lTMqdBKm2sFwCHpRtl4DQ4lbtu -O priors_drive || true
+SAP=sapiens/lite/torchscript/pose/checkpoints/sapiens_1b
+mkdir -p "$SAP"
+[ -f "$SAP/sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2" ] || \
+  huggingface-cli download facebook/sapiens-pose-1b-torchscript sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2 --local-dir "$SAP" || true
+(cd hamer && [ -d _DATA/hamer_ckpts ] || bash fetch_demo_data.sh) || true
+conda deactivate
+
+cat <<'MSG'
+
+================ PASSOS MANUAIS ================
+1. Organize o que veio do Google Drive (pastas checkpoints_drive/ e priors_drive/) assim:
+     checkpoints/smpler_x_h32.pth.tar
+     checkpoints/mmdet/faster_rcnn_r50_fpn_1x_coco_20200130-047c8118.pth e mmdet_faster_rcnn_r50_fpn_coco.py
+     dexavatar_fitting/smplifyx/signbposer/   e   dexavatar_fitting/smplifyx/signhposer/
+2. SMPL-X (conta em https://smpl-x.is.tue.mpg.de): coloque SMPLX_NEUTRAL.npz e/ou .pkl (v1.1) em
+     SMPLer-X/common/utils/human_model_files/smplx/
+   (a pasta human_model_files do Drive dos autores mostra a estrutura completa que o SMPLer-X espera)
+3. MANO (conta em https://mano.is.tue.mpg.de): coloque MANO_RIGHT.pkl em hamer/_DATA/data/mano/
+4. Se o download do Sapiens pelo Hugging Face falhar, baixe o arquivo
+     sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2
+   em https://huggingface.co/facebook/sapiens e coloque em sapiens/lite/torchscript/pose/checkpoints/sapiens_1b/
+Depois rode a célula de checagem do notebook: ela confere cada item.
+================================================
+MSG

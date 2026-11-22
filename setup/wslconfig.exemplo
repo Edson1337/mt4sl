@@ -1,0 +1,5 @@
+# Copie para C:\Users\<seu_usuario>\.wslconfig (no Windows) e rode "wsl --shutdown" no PowerShell.
+# Por padrão o WSL usa só metade da RAM (12 GB numa máquina de 24 GB), pouco para o DexAvatar.
+[wsl2]
+memory=20GB
+swap=32GB
