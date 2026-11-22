@@ -42,6 +42,8 @@ if ! conda env list | grep -q "^smpler_x "; then
   pip install -r SMPLer-X/requirements.txt
   (cd SMPLer-X/main/transformer_utils && pip install -v -e .)
   pip install setuptools==69.5.1 yapf==0.40.1 numpy==1.23.5
+  # mesma correção do bug_fix_dexavatar.sh (torchgeometry com "1 - máscara bool"), que só cobre o ambiente dexavatar
+  sed -i -E '/mask_c[0-9]/s/\(1 - /~(/g' "$(python -c 'import torchgeometry, os; print(os.path.dirname(torchgeometry.__file__))')/core/conversions.py"
   conda deactivate
 fi
 
