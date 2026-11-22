@@ -16,7 +16,9 @@ from .util import ler_json, ler_video, salvar_json
 def etapa_amostra(cfg, refazer=False):
     destino = cfg.pasta('amostra') / 'manifesto.csv'
     if destino.exists() and not refazer:
-        return pd.read_csv(destino)
+        man = pd.read_csv(destino)
+        man['existe'] = man.caminho.map(lambda c: Path(c).exists())  # os vídeos podem ter sido extraídos depois do sorteio
+        return man
     man = amostra.montar_amostra(cfg)
     man.to_csv(destino, index=False)
     return man
