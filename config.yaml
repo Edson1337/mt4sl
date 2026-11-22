@@ -89,13 +89,13 @@ filtro:
 
 sut:                                        # cada SUT é um comando que grava um JSON com o top-k
   i3d:
-    ativo: false                            # ative depois do setup/06_suts.sh e do teste do wrapper
+    ativo: true                             # validado: top-1 26/30 no padrão-ouro da amostra (artigo: ~63%)
     entrada: pixels
     ambiente_conda: mt4sl
     comando: "python sut_wrapper.py --modelo i3d --video {video} --saida {saida} --topk 3 --codigo ~/ferramentas/ASL-citizen-code --treino ~/dados/ASL_Citizen/splits/train.csv --pesos ~/ferramentas/asl_citizen_pesos/ASL_citizen_I3D_weights.pt"
     gpu: 1
   stgcn:
-    ativo: false
+    ativo: true                             # validado: top-1 17/30 no padrão-ouro da amostra (artigo: ~59%)
     entrada: pontos
     ambiente_conda: mt4sl
     comando: "python sut_wrapper.py --modelo stgcn --video {video} --saida {saida} --topk 3 --codigo ~/ferramentas/ASL-citizen-code --treino ~/dados/ASL_Citizen/splits/train.csv --pesos ~/ferramentas/asl_citizen_pesos/ASL_citizen_stgcn_weights.pt"
