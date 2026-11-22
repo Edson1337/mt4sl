@@ -26,13 +26,12 @@ def checar(cfg):
     return {'repo': Path(s['repo'], 'transfer.py').exists(), 'checkpoint': ck.exists(), 'caminho_checkpoint': str(ck)}
 
 
-def preparar_aparencia(img_rgb, complexidade=1):
+def preparar_aparencia(img_rgb, complexidade=1, escala=2.6):
     """Recorta uma foto de meio corpo no mesmo enquadramento usado para os pontos (260 x 260)."""
     d = P.extrair(None, quadros=[img_rgb], complexidade=complexidade, estatico=True)
     if not np.isfinite(d['pose'][0, P.OMBRO_E, 0]):
         raise ValueError('Nenhuma pessoa detectada na imagem de aparência.')
-    caixa = P.caixa_quadrada(d, fator=1.3)
-    return P.recortar(img_rgb, caixa, TAM)
+    return P.recortar(img_rgb, P.caixa_tronco(d, escala), TAM)
 
 
 def _colar(recorte, caixa, w, h):
@@ -64,11 +63,12 @@ def gerar(cfg, semente_id, video, pts, ident, aparencia_rgb, pasta_saida, manter
     t0 = time.time()
     px = P.para_pixels(pts)
     novo = nova_identidade_pontos(px, ident)
-    caixa = P.caixa_quadrada(novo, fator=1.3)
-    if aparencia_rgb is None:  # controle: um quadro do meio do próprio sinal
+    escala = s.get('escala_caixa', 2.6)
+    caixa = P.caixa_tronco(novo, escala)
+    if aparencia_rgb is None:  # controle: quadro de repouso antes do sinal (no meio do sinal, mãos tapam o rosto)
         quadros, _ = ler_video(video)
-        ini, fim = P.segmento_ativo(pts)
-        aparencia_rgb = P.recortar(quadros[(ini + fim) // 2], P.caixa_quadrada(px, fator=1.3), TAM)
+        ini, _ = P.segmento_ativo(pts)
+        aparencia_rgb = P.recortar(quadros[ini // 2], P.caixa_tronco(px, escala), TAM)
     cv2.imwrite(str(entrada / 'frames' / 'ref.png'), cv2.cvtColor(aparencia_rgb, cv2.COLOR_RGB2BGR))
     T = novo['pose'].shape[0]
     import json

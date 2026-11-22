@@ -55,6 +55,7 @@ synlibras:
   ambiente_conda: synlibras
   gpu: 1
   lote: 6
+  escala_caixa: 2.6   # lado do recorte em larguras de ombro (enquadramento do PHOENIX); apague aparencias_recortadas/ ao mudar
 
 smplx:
   ativo: true

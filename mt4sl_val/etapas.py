@@ -65,7 +65,7 @@ def _aparencias(cfg, n):
         c = cache / (a.stem + '.png')
         if not c.exists():
             img = cv2.cvtColor(cv2.imread(str(a)), cv2.COLOR_BGR2RGB)
-            cv2.imwrite(str(c), cv2.cvtColor(synlibras.preparar_aparencia(img), cv2.COLOR_RGB2BGR))
+            cv2.imwrite(str(c), cv2.cvtColor(synlibras.preparar_aparencia(img, escala=cfg['synlibras'].get('escala_caixa', 2.6)), cv2.COLOR_RGB2BGR))
         out.append((a.name, cv2.cvtColor(cv2.imread(str(c)), cv2.COLOR_BGR2RGB)))
     return out
 

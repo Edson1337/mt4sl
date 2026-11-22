@@ -9,8 +9,8 @@ import numpy as np
 NARIZ, OMBRO_E, OMBRO_D, COTOVELO_E, COTOVELO_D, PULSO_E, PULSO_D, QUADRIL_E, QUADRIL_D = 0, 11, 12, 13, 14, 15, 16, 23, 24
 
 # MediaPipe Pose (33) -> OpenPose BODY_25. Valores negativos indicam pontos sintetizados.
-_BODY25 = {0: 0, 2: 12, 3: 14, 4: 16, 5: 11, 6: 13, 7: 15, 9: 24, 10: 26, 11: 28, 12: 23, 13: 25, 14: 27,
-           15: 5, 16: 2, 17: 8, 18: 7, 19: 31, 20: 31, 21: 29, 22: 32, 23: 32, 24: 30}
+# Joelhos, tornozelos e pés ficam de fora: o PHOENIX é meio corpo e o MediaPipe os inventa abaixo da mesa.
+_BODY25 = {0: 0, 2: 12, 3: 14, 4: 16, 5: 11, 6: 13, 7: 15, 9: 24, 12: 23, 15: 5, 16: 2, 17: 8, 18: 7}
 # pontos do rosto do OpenPose (70) usados pelo SynLibras e seus equivalentes na malha do MediaPipe (478, com íris)
 _FACE70 = {40: 153, 41: 144, 46: 373, 47: 380, 62: 13, 66: 14, 68: 468, 69: 473}
 # cadeias dos dedos na mão de 21 pontos (mesma ordem no MediaPipe e no OpenPose)
@@ -148,29 +148,29 @@ def classe_maos(d):
 
 
 # ------------------------------------------------------------------ recorte e OpenPose
-def caixa_quadrada(d, fator=1.3, quadros=None):
-    """Caixa quadrada (x0, y0, lado) em pixels que contém cabeça, tronco e mãos em todo o vídeo."""
+def caixa_tronco(d, escala=2.6):
+    """Caixa quadrada no enquadramento do PHOENIX: meio corpo, cabeça perto do topo, lado = escala x ombros.
+
+    Depende só de ombros e nariz (medianas do vídeo), então foto e vídeo saem na mesma escala,
+    mesmo que as mãos subam acima da cabeça (essas saem do quadro, como no PHOENIX).
+    """
     p = d if d.get('_pixels') else para_pixels(d)
-    sel = slice(None) if quadros is None else quadros
-    pts = [p['pose'][sel][:, [NARIZ, OMBRO_E, OMBRO_D, COTOVELO_E, COTOVELO_D, PULSO_E, PULSO_D], :2].reshape(-1, 2),
-           p['lh'][sel][..., :2].reshape(-1, 2), p['rh'][sel][..., :2].reshape(-1, 2)]
-    pts = np.concatenate(pts)
-    pts = pts[np.isfinite(pts).all(1)]
-    larg = np.nanmedian(np.linalg.norm(p['pose'][:, OMBRO_E, :2] - p['pose'][:, OMBRO_D, :2], axis=1))
-    x0, y0 = pts.min(0)
-    x1, y1 = pts.max(0)
-    y0 = min(y0, np.nanmedian(p['pose'][:, NARIZ, 1]) - 0.7 * larg)  # topo da cabeça
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    lado = max(x1 - x0, y1 - y0) * fator
-    return float(cx - lado / 2), float(cy - lado / 2), float(lado)
+    pose = p['pose'][..., :2]
+    larg = np.nanmedian(np.linalg.norm(pose[:, OMBRO_E] - pose[:, OMBRO_D], axis=1))
+    cx = np.nanmedian((pose[:, OMBRO_E, 0] + pose[:, OMBRO_D, 0]) / 2)
+    topo = np.nanmedian(pose[:, NARIZ, 1]) - 1.0 * larg
+    lado = escala * larg
+    return float(cx - lado / 2), float(topo), float(lado)
 
 
 def recortar(img, caixa, tam=260):
-    """Recorta a caixa (com borda replicada se sair da imagem) e redimensiona para tam x tam."""
+    """Recorta a caixa e redimensiona para tam x tam. Fora da imagem: cor mediana da borda (replicar cria listras)."""
     import cv2
     x0, y0, lado = caixa
     M = np.array([[tam / lado, 0, -x0 * tam / lado], [0, tam / lado, -y0 * tam / lado]], np.float32)
-    return cv2.warpAffine(img, M, (tam, tam), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
+    borda = np.concatenate([img[0], img[-1], img[:, 0], img[:, -1]])
+    cor = tuple(int(c) for c in np.median(borda, axis=0))
+    return cv2.warpAffine(img, M, (tam, tam), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT, borderValue=cor)
 
 
 def para_openpose(p, t, caixa, tam=260):
