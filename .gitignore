@@ -1,0 +1,19 @@
+# dados, resultados e modelos (nunca versionar)
+trabalho/
+dados/
+ferramentas/
+checkpoints/
+*.mp4
+*.npz
+*.pkl
+*.pt
+*.pt2
+*.pth
+*.pth.tar
+SMPLX_*
+MANO_*
+
+# Python e notebooks
+__pycache__/
+.ipynb_checkpoints/
+.venv/
