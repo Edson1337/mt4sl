@@ -17,7 +17,13 @@ def prever(cfg, nome, video, pasta_cache):
     if not saida.exists():
         saida.parent.mkdir(parents=True, exist_ok=True)
         cmd = s['comando'].format(video=str(video), saida=str(saida))
-        rodar_no_ambiente(s.get('ambiente_conda'), cmd, log=str(saida) + '.log', gpu=s.get('gpu'))
+        for tentativa in range(3):  # o I3D cai com SIGSEGV em ~1 de 10 execuções no WSL, sem relação com o vídeo
+            try:
+                rodar_no_ambiente(s.get('ambiente_conda'), cmd, log=str(saida) + '.log', gpu=s.get('gpu'))
+                break
+            except RuntimeError:
+                if tentativa == 2:
+                    raise
     return [tuple(x) for x in ler_json(saida)['topk']]
 
 
