@@ -117,28 +117,37 @@ def rodar_dexavatar(cfg, semente_id, refazer=False):
         return None  # já ajustado
     saida.mkdir(parents=True, exist_ok=True)
     g = int(sm.get('gpu_ajuste', 0))
-    tempos = {}
+    # retoma: etapas cuja saída já existe são puladas e mantêm o tempo medido antes
+    tempos = json.loads((saida / 'tempos.json').read_text()) if (saida / 'tempos.json').exists() else {}
     # 1. Sapiens (133 pontos de corpo inteiro), imagem inteira como caixa
     lista = saida / 'lista_imagens.txt'
     lista.write_text('\n'.join(str(p) for p in sorted((raiz / 'images').glob('*.png'))) + '\n')
     cmd = (f"python demo/vis_pose.py {sm['sapiens_checkpoint']} --num_keypoints 133 --batch-size {sm.get('sapiens_lote', 4)} "
            f"--input {lista} --output-root {saida / 'sapiens'} --radius 4 --kpt-thr 0.3")
-    tempos['sapiens_s'] = rodar_no_ambiente('sapiens_lite', cmd, cwd=r / 'sapiens/lite', log=saida / 'log_1_sapiens.txt', gpu=g)
+    if not (saida / 'sapiens.pkl').exists():
+        tempos['sapiens_s'] = rodar_no_ambiente('sapiens_lite', cmd, cwd=r / 'sapiens/lite', log=saida / 'log_1_sapiens.txt', gpu=g)
     if _sapiens_para_pkl(saida / 'sapiens', raiz / 'images', saida / 'sapiens.pkl') == 0:
         raise RuntimeError(f'O Sapiens não produziu pontos; veja {saida / "log_1_sapiens.txt"}.')
     # 2. SMPLer-X (estimativa inicial do corpo)
     cmd = f"python script_smplerx.py --path {raiz} --split_num 1 --gpu_id {g} --output_path {saida}"
-    tempos['smplerx_s'] = rodar_no_ambiente('smpler_x', cmd, cwd=r / 'SMPLer-X/main', log=saida / 'log_2_smplerx.txt')
+    if not any((saida / 'smplerx/smplx').glob('*')):
+        tempos['smplerx_s'] = rodar_no_ambiente('smpler_x', cmd, cwd=r / 'SMPLer-X/main', log=saida / 'log_2_smplerx.txt')
     if not any((saida / 'smplerx/smplx').glob('*')):  # script_smplerx.py ignora o código de saída do inference.py
         raise RuntimeError(f'O SMPLer-X não produziu parâmetros; veja {saida / "log_2_smplerx.txt"}.')
     # 3. forma média e HaMeR (mãos)
     cmd = (f"python M3_mean_shape_smplerx.py --input_path {raiz} --output_path {saida} && echo neutral > {saida}/gender.txt && "
            f"cd hamer && python demo.py --img_folder {raiz}/images --out_folder {saida}/hamer --batch_size=48 "
            f"--side_view --save_mesh --full_frame")
-    tempos['hamer_s'] = rodar_no_ambiente('dexavatar', cmd, cwd=r, log=saida / 'log_3_hamer.txt', gpu=g)
+    if not (saida / 'hamer/hamer.pkl').exists():
+        tempos['hamer_s'] = rodar_no_ambiente('dexavatar', cmd, cwd=r, log=saida / 'log_3_hamer.txt', gpu=g)
+    classe = next((l.split(' ')[1] for l in (r / 'data/signs.txt').read_text().splitlines()
+                   if l.split(' ')[0] == semente_id), '~0')
+    cmd = f"python {Path(__file__).with_name('hamer_completar.py')} {saida}/hamer/hamer.pkl {raiz}/images '{classe}'"
+    rodar_no_ambiente('dexavatar', cmd, log=saida / 'log_3b_hamer_completar.txt')
     # 4. otimização com SignBPoser e SignHPoser
     cmd = (f"export PYTHONPATH=$PYTHONPATH:$(pwd)/smplifyx:$(pwd) && "
            f"python script.py --path {raiz} --out_path {saida} --gpu_id {g} --split_num 1")
+    salvar_json(tempos, saida / 'tempos.json')
     tempos['otimizacao_s'] = rodar_no_ambiente('dexavatar', cmd, cwd=r / 'dexavatar_fitting', log=saida / 'log_4_otimizacao.txt')
     salvar_json(tempos, saida / 'tempos.json')
     if not list((saida / 'smplifyx').rglob('*.obj')):
