@@ -49,7 +49,7 @@ def logits_i3d(codigo, pesos, x, dev):
     from pytorch_i3d import InceptionI3d
     m = InceptionI3d(400, in_channels=3)
     m.replace_logits(N_CLASSES)
-    m.load_state_dict(torch.load(pesos, map_location='cpu'))
+    m.load_state_dict(torch.load(pesos, map_location='cpu', weights_only=True))
     m.to(dev).eval()
     with torch.no_grad():
         por_quadro = m(x.to(dev), pretrained=False)
@@ -112,7 +112,7 @@ def logits_stgcn(codigo, pesos, x, dev):
                               [19, 20], [17, 21], [21, 22], [17, 23], [23, 24], [17, 25], [25, 26]]}
     m = Network(encoder=STGCN(in_channels=2, graph_args=grafo, edge_importance_weighting=True),
                 decoder=FC(n_features=256, num_class=N_CLASSES, dropout_ratio=0.05))
-    m.load_state_dict(torch.load(pesos, map_location='cpu'))
+    m.load_state_dict(torch.load(pesos, map_location='cpu', weights_only=True))
     m.to(dev).eval()
     with torch.no_grad():
         return m(x.to(dev))[0]
