@@ -28,6 +28,9 @@ if ! conda env list | grep -q "^dexavatar "; then
   # setuptools >= 81 removeu o pkg_resources, exigido para compilar o mmcv 1.3.9 com --no-build-isolation
   pip install "setuptools<70"
   bash scripts/env_install.sh
+  # extensões CUDA usadas na otimização: o env_install.sh não para quando falham, e o neural_renderer nem está nele
+  CUDA_HOME="$CONDA_PREFIX" pip install ./torch-mesh-isect ./neural_renderer --no-build-isolation --no-cache-dir
+  python -c "import mesh_intersection, neural_renderer, detectron2, mmcv"
   bash scripts/bug_fix_dexavatar.sh
   conda deactivate
 fi
