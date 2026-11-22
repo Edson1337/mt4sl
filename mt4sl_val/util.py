@@ -100,6 +100,8 @@ def rodar_no_ambiente(ambiente: str | None, comando: str, cwd=None, env_extra=No
         ativar = f'source {shlex.quote(conda_base())}/etc/profile.d/conda.sh && conda activate {shlex.quote(ambiente)} && '
     env = os.environ.copy()
     env.setdefault('CUDA_DEVICE_ORDER', 'PCI_BUS_ID')  # numeração igual à do nvidia-smi (as duas placas são iguais)
+    if Path('/usr/lib/wsl/lib').is_dir():  # o cuDNN 8 abre "libcuda.so", que no WSL só existe nesta pasta
+        env['LD_LIBRARY_PATH'] = ':'.join(filter(None, ['/usr/lib/wsl/lib', env.get('LD_LIBRARY_PATH')]))
     if env_extra:
         env.update({k: str(v) for k, v in env_extra.items()})
     if gpu is not None:
