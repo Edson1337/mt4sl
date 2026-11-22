@@ -115,12 +115,23 @@ def segmento_ativo(d, margem=3, limiar=1.4):
     pescoco = (pose[:, OMBRO_E] + pose[:, OMBRO_D]) / 2
     larg = np.nanmedian(np.linalg.norm(pose[:, OMBRO_E] - pose[:, OMBRO_D], axis=1)) or 1.0
     alt = np.stack([(pose[:, PULSO_E, 1] - pescoco[:, 1]) / larg, (pose[:, PULSO_D, 1] - pescoco[:, 1]) / larg], 1)
-    ativo = np.nanmin(alt, axis=1) < limiar
-    idx = np.where(ativo)[0]
-    T = len(pose)
+    return _trecho(np.nanmin(alt, axis=1), margem, limiar)
+
+
+def _trecho(alt, margem=3, limiar=1.4, subida=0.35, repouso_min=1.0):
+    """Trecho ativo a partir da altura do pulso mais alto (em larguras de ombro abaixo dos ombros).
+
+    O repouso é o percentil 90 da curva: no ASL Citizen as mãos descansam na mesa ou no colo, entre 1,1 e 1,3,
+    abaixo do limiar fixo. Ativo = pulso pelo menos `subida` acima do repouso (e acima de `limiar`).
+    """
+    T = len(alt)
+    rep = np.nanpercentile(alt, 90) if np.isfinite(alt).any() else np.nan
+    if not np.isfinite(rep) or rep < repouso_min:  # sem repouso visível: o vídeo inteiro é sinal
+        return 0, T - 1
+    idx = np.where(alt < min(limiar, rep - subida))[0]
     if len(idx) == 0:
         return 0, T - 1
-    return max(0, idx[0] - margem), min(T - 1, idx[-1] + margem)
+    return int(max(0, idx[0] - margem)), int(min(T - 1, idx[-1] + margem))
 
 
 def classe_maos(d):
