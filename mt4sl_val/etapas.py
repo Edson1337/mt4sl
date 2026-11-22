@@ -1,0 +1,179 @@
+"""Etapas do notebook. Cada etapa grava seus resultados no disco e pula o que já foi feito (pode ser retomada)."""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from tqdm.auto import tqdm
+
+from . import amostra, filtro, perturbacao, pontos, relatorio, smplx_pipeline, sut, synlibras
+from .util import ler_json, ler_video, salvar_json
+
+
+# ------------------------------------------------------------------ amostra e pontos
+def etapa_amostra(cfg, refazer=False):
+    destino = cfg.pasta('amostra') / 'manifesto.csv'
+    if destino.exists() and not refazer:
+        return pd.read_csv(destino)
+    man = amostra.montar_amostra(cfg)
+    man.to_csv(destino, index=False)
+    return man
+
+
+def etapa_pontos(cfg, videos: pd.DataFrame | list, subpasta='originais'):
+    """Extrai (ou carrega) os pontos de cada vídeo; aceita o manifesto ou uma lista de (id, caminho)."""
+    pasta = cfg.pasta('pontos', subpasta)
+    itens = list(zip(videos.video_id, videos.caminho)) if isinstance(videos, pd.DataFrame) else videos
+    pts = {}
+    for vid, caminho in tqdm(itens, desc=f'pontos ({subpasta})'):
+        arq = pasta / f'{vid}.npz'
+        if not arq.exists():
+            pontos.extrair(caminho, arq, complexidade=cfg['pontos']['complexidade_mediapipe'])
+        pts[vid] = pontos.carregar(arq)
+    return pts
+
+
+def etapa_embeddings(cfg, videos):
+    if not cfg['filtro']['vjepa'].get('ativo'):
+        return {}
+    from . import vjepa
+    pasta = cfg.pasta('embeddings')
+    itens = list(zip(videos.video_id, videos.caminho)) if isinstance(videos, pd.DataFrame) else videos
+    return {vid: vjepa.embedding(c, cfg, pasta) for vid, c in tqdm(itens, desc='V-JEPA 2')}
+
+
+def etapa_limiares(cfg, man, pts, emb):
+    lim, dist, sinal, entrada = filtro.calcular_limiares(man, pts, emb, cfg)
+    salvar_json({'limiares': lim, 'distribuicoes': dist}, cfg.pasta('limiares') / 'limiares.json')
+    return lim, dist, sinal, entrada
+
+
+# ------------------------------------------------------------------ geração
+def _aparencias(cfg, n):
+    import cv2
+    pasta = Path(cfg['pastas']['aparencias'])
+    arqs = sorted([p for p in pasta.glob('*') if p.suffix.lower() in ('.jpg', '.jpeg', '.png')]) if pasta.exists() else []
+    if len(arqs) < n:
+        raise FileNotFoundError(f'São necessárias {n} fotos de aparência em {pasta}; há {len(arqs)}.')
+    cache = cfg.pasta('aparencias_recortadas')
+    out = []
+    for a in arqs[:n]:
+        c = cache / (a.stem + '.png')
+        if not c.exists():
+            img = cv2.cvtColor(cv2.imread(str(a)), cv2.COLOR_BGR2RGB)
+            cv2.imwrite(str(c), cv2.cvtColor(synlibras.preparar_aparencia(img), cv2.COLOR_RGB2BGR))
+        out.append((a.name, cv2.cvtColor(cv2.imread(str(c)), cv2.COLOR_BGR2RGB)))
+    return out
+
+
+def etapa_synlibras(cfg, man, pts, idents, limite_sementes=None):
+    sementes = man[man.papel == 'semente'].head(limite_sementes) if limite_sementes else man[man.papel == 'semente']
+    aps = _aparencias(cfg, sum(1 for i in idents if not i['controle']))
+    metas = []
+    for s in tqdm(list(sementes.itertuples()), desc='SynLibras'):
+        for ident in idents:
+            pasta = cfg.pasta('geracao', 'synlibras', s.video_id, ident['id'])
+            if (pasta / 'meta.json').exists():
+                metas.append(ler_json(pasta / 'meta.json'))
+                continue
+            ap = None if ident['controle'] else aps[ident['aparencia']['indice']][1]
+            m = synlibras.gerar(cfg, s.video_id, s.caminho, pts[s.video_id], ident, ap, pasta)
+            m['aparencia_arquivo'] = None if ident['controle'] else aps[ident['aparencia']['indice']][0]
+            salvar_json(m, pasta / 'meta.json')
+            metas.append(m)
+    return metas
+
+
+def etapa_smplx(cfg, man, pts, idents, limite_sementes=None):
+    """Ajuste com o DexAvatar (caro, uma vez por semente) e renderização de cada identidade."""
+    lim = limite_sementes or cfg['smplx'].get('max_sementes')
+    sementes = man[man.papel == 'semente'].head(lim)
+    fundos = []
+    fd = Path(cfg['pastas'].get('fundos') or '')
+    if cfg['pastas'].get('fundos') and fd.exists():
+        import cv2
+        fundos = [cv2.cvtColor(cv2.imread(str(p)), cv2.COLOR_BGR2RGB) for p in sorted(fd.glob('*')) if p.suffix.lower() in ('.jpg', '.jpeg', '.png')]
+    metas, ajustes = [], []
+    for s in tqdm(list(sementes.itertuples()), desc='SMPL-X'):
+        base = cfg.pasta('geracao', 'smplx', s.video_id)
+        reg = base / 'ajuste.json'
+        if reg.exists():
+            info = ler_json(reg)
+        else:
+            info = smplx_pipeline.preparar(cfg, s.video_id, s.caminho, pts[s.video_id])
+            info['dexavatar_s'] = smplx_pipeline.rodar_dexavatar(cfg, s.video_id)
+            salvar_json(info, reg)
+        rec_arq = base / 'recuperado.npz'
+        if rec_arq.exists():
+            rec = dict(np.load(rec_arq))
+            rec['erro_mm'] = float(rec['erro_mm'])
+        else:
+            t0 = time.time()
+            rec = smplx_pipeline.recuperar(cfg, smplx_pipeline.carregar_ajuste(cfg, s.video_id))
+            info['recuperacao_s'] = time.time() - t0
+            info['erro_recuperacao_mm'] = rec['erro_mm']
+            np.savez(rec_arq, **rec)
+            salvar_json(info, reg)
+        ajustes.append({'semente': s.video_id, **info})
+        if rec['erro_mm'] > cfg['smplx']['tolerancia_recuperacao_mm']:
+            print(f'Aviso: {s.video_id} com erro de recuperação de {rec["erro_mm"]:.1f} mm; confira as malhas.')
+        w, h, fps = int(pts[s.video_id]['w']), int(pts[s.video_id]['h']), float(pts[s.video_id]['fps'])
+        for ident in idents:
+            pasta = cfg.pasta('geracao', 'smplx', s.video_id, ident['id'])
+            if (pasta / 'meta.json').exists():
+                metas.append(ler_json(pasta / 'meta.json'))
+                continue
+            fundo = fundos[ident['aparencia']['indice'] % len(fundos)] if fundos and not ident['controle'] else None
+            m = smplx_pipeline.gerar(cfg, s.video_id, rec, ident, w, h, fps, pasta, fundo)
+            # o ajuste do DexAvatar é dividido entre as identidades da semente para o tempo por vídeo
+            m['tempo_ajuste_rateado_s'] = (info.get('dexavatar_s') or 0) / len(idents) + info.get('recuperacao_s', 0) / len(idents)
+            m['tempo_total_s'] += m['tempo_ajuste_rateado_s']
+            salvar_json(m, pasta / 'meta.json')
+            metas.append(m)
+    return metas, pd.DataFrame(ajustes)
+
+
+# ------------------------------------------------------------------ avaliação
+def etapa_avaliacao(cfg, man, pts, emb, lim, sinal, entrada, metas):
+    fps = cfg['pontos']['fps_analise']
+    glosa_de = dict(zip(man.video_id, man.glosa))
+    cache_sut = cfg.pasta('sut_cache')
+    linhas = []
+    for m in tqdm(metas, desc='filtro C1-C3'):
+        vid = f"{m['estrategia']}/{m['semente']}/{m['identidade']['id']}"
+        arq = cfg.pasta('pontos', 'gerados', m['estrategia'], m['semente']) / f"{m['identidade']['id']}.npz"
+        if not arq.exists():
+            pontos.extrair(m['video'], arq, complexidade=cfg['pontos']['complexidade_mediapipe'])
+        pg = pontos.carregar(arq)
+        eg = None
+        if emb:
+            from . import vjepa
+            eg = vjepa.embedding(m['video'], cfg, cfg.pasta('embeddings'))
+        topk = sut.prever_todos(cfg, m['video'], cache_sut)
+        r = filtro.avaliar(vid, m['semente'], glosa_de[m['semente']], man, sinal, entrada, emb, lim, pg, eg, fps, topk)
+        r.update(estrategia=m['estrategia'], identidade=m['identidade']['id'], tempo_total_s=m['tempo_total_s'],
+                 maos_detectadas=float(np.mean(np.isfinite(pg['lh'][:, 0, 0]) | np.isfinite(pg['rh'][:, 0, 0]))))
+        linhas.append(r)
+    df = filtro.validade_por_sut(pd.DataFrame(linhas), cfg)
+    df.to_csv(cfg.pasta('avaliacao') / 'resultados.csv', index=False)
+    return df
+
+
+def etapa_sut_referencia(cfg, man):
+    """Acurácia dos SUTs nos vídeos originais (sementes e padrão-ouro): base de comparação para o C3."""
+    if not sut.ativos(cfg):
+        return pd.DataFrame()
+    linhas = []
+    for r in tqdm(list(man[man.papel.isin(['semente', 'padrao_ouro'])].itertuples()), desc='SUT nos originais'):
+        tk = sut.prever_todos(cfg, r.caminho, cfg.pasta('sut_cache'))
+        linha = {'video_id': r.video_id, 'papel': r.papel, 'glosa': r.glosa}
+        for n, lst in tk.items():
+            gl = [g for g, _ in lst]
+            linha[f'{n}_top1'] = bool(gl and gl[0] == r.glosa)
+            linha[f'{n}_top3'] = r.glosa in gl[:3]
+        linhas.append(linha)
+    df = pd.DataFrame(linhas)
+    df.to_csv(cfg.pasta('avaliacao') / 'sut_originais.csv', index=False)
+    return df

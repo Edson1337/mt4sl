@@ -1,0 +1,178 @@
+"""Filtro de validade da semente (C1, C2, C3) e limiares calibrados com a própria amostra.
+
+- C2 (preservação) compara a semente gerada com a original por DTW sobre atributos que não dependem das
+  proporções do corpo nem da posição na imagem (movimento relativo e forma das mãos). O limiar é um quantil
+  da variação natural entre sinalizadores diferentes fazendo o mesmo sinal no treino.
+- C1 (novidade) mede a distância ao vídeo de treino mais próximo da mesma glosa no espaço que o SUT consome:
+  coordenadas brutas para modelos de pontos e embeddings do V-JEPA 2 para modelos de pixels. O limiar é um
+  quantil da novidade dos sinalizadores retidos (padrão-ouro): a semente sintética precisa ser tão nova quanto eles.
+- C3 (reconhecimento) é o top-1 do SUT igual à glosa.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from . import pontos as P
+
+try:  # acelera o DTW quando o numba está instalado
+    from numba import njit
+except Exception:  # pragma: no cover
+    njit = None
+
+
+# ------------------------------------------------------------------ DTW
+def _custos(A, B, W):
+    d = A[:, None, :] - B[None, :, :]
+    m = np.isfinite(d)
+    sq = np.where(m, d * d, 0.0) * W
+    peso = (m * W).sum(-1)
+    c = np.sqrt(sq.sum(-1) / np.where(peso > 0, peso, np.nan))
+    return np.where(np.isfinite(c), c, 1.0)
+
+
+def _dp_py(C):
+    n, m = C.shape
+    D = np.full((n + 1, m + 1), np.inf)
+    D[0, 0] = 0.0
+    for i in range(1, n + 1):
+        Di, Dp, Ci = D[i], D[i - 1], C[i - 1]
+        for j in range(1, m + 1):
+            Di[j] = Ci[j - 1] + min(Dp[j], Di[j - 1], Dp[j - 1])
+    return D[n, m]
+
+
+_dp = njit(cache=True)(_dp_py) if njit else _dp_py
+
+
+def dtw(A, B, W=None):
+    """DTW com custo euclidiano ponderado e tolerante a NaN, normalizado por (n + m)."""
+    if len(A) == 0 or len(B) == 0:
+        return np.nan
+    W = np.ones(A.shape[1], np.float32) if W is None else W
+    return float(_dp(_custos(A, B, W).astype(np.float64)) / (len(A) + len(B)))
+
+
+# ------------------------------------------------------------------ espaços de representação
+def atributos_sinal(d, fps):
+    """Atributos invariantes ao corpo, recortados ao trecho ativo do sinal (usados no C2)."""
+    ini, fim = P.segmento_ativo(d)
+    f = P.atributos(d, fps)
+    passo = max(1, int(round(d['fps'] / fps)))
+    return f[ini // passo: fim // passo + 1]
+
+
+def entrada_pontos(d, n=32):
+    """Coordenadas brutas normalizadas pela imagem (o que um modelo de pontos consome), reamostradas para n quadros."""
+    ini, fim = P.segmento_ativo(d)
+    sel = np.concatenate([d['pose'][:, [P.NARIZ, 11, 12, 13, 14, 15, 16], :2], d['lh'][..., :2], d['rh'][..., :2]], axis=1)
+    if d.get('_pixels'):
+        sel = sel / np.array([d['w'], d['h']], np.float32)
+    sel = sel[ini:fim + 1]
+    idx = np.linspace(0, len(sel) - 1, n)
+    from .perturbacao import reamostrar
+    return reamostrar(sel, idx).reshape(n, -1)
+
+
+def dist_entrada(a, b):
+    m = np.isfinite(a) & np.isfinite(b)
+    if not m.any():
+        return np.nan
+    return float(np.sqrt(np.mean((a[m] - b[m]) ** 2)))
+
+
+def dist_cos(a, b):
+    return float(1 - np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-12))
+
+
+# ------------------------------------------------------------------ limiares
+def calcular_limiares(man, pts, emb, cfg):
+    """man: manifesto; pts: video_id -> pontos; emb: video_id -> embedding (ou vazio).
+
+    Devolve (limiares, distribuições) para registro e para os gráficos.
+    """
+    fps = cfg['pontos']['fps_analise']
+    fq = cfg['filtro']
+    refs = man[man.papel.isin(['semente', 'referencia_treino'])]
+    ouro = man[man.papel == 'padrao_ouro']
+    sinal = {v: atributos_sinal(pts[v], fps) for v in man.video_id if v in pts}
+    entrada = {v: entrada_pontos(pts[v]) for v in man.video_id if v in pts}
+
+    natural, nov_pontos_ouro, nov_lat_ouro, nov_pontos_vistos = [], [], [], []
+    for g, rg in refs.groupby('glosa'):
+        lst = [r for r in rg.itertuples() if r.video_id in sinal]
+        for i in range(len(lst)):
+            for j in range(i + 1, len(lst)):
+                if lst[i].participante != lst[j].participante:
+                    natural.append(dtw(sinal[lst[i].video_id], sinal[lst[j].video_id], P.PESOS))
+        for r in lst:  # novidade de um vídeo visto em relação aos outros vídeos de treino
+            outros = [entrada[o.video_id] for o in lst if o.video_id != r.video_id]
+            if outros:
+                nov_pontos_vistos.append(min(dist_entrada(entrada[r.video_id], o) for o in outros))
+        for o in ouro[ouro.glosa == g].itertuples():
+            if o.video_id in entrada:
+                nov_pontos_ouro.append(min(dist_entrada(entrada[o.video_id], entrada[r.video_id]) for r in lst))
+            if emb and o.video_id in emb:
+                nov_lat_ouro.append(min(dist_cos(emb[o.video_id], emb[r.video_id]) for r in lst if r.video_id in emb))
+
+    def q(x, qq):
+        x = np.asarray([v for v in x if np.isfinite(v)])
+        return float(np.quantile(x, qq)) if len(x) else np.nan
+
+    lim = {'c2_preservacao_max': q(natural, fq['quantil_preservacao']),
+           'c1_pontos_min': q(nov_pontos_ouro, fq['quantil_novidade']),
+           'c1_latente_min': q(nov_lat_ouro, fq['quantil_novidade']) if nov_lat_ouro else None,
+           'n_pares_variacao_natural': len(natural), 'n_padrao_ouro': len(nov_pontos_ouro)}
+    dist = {'variacao_natural': natural, 'novidade_pontos_ouro': nov_pontos_ouro,
+            'novidade_pontos_vistos': nov_pontos_vistos, 'novidade_latente_ouro': nov_lat_ouro}
+    return lim, dist, sinal, entrada
+
+
+# ------------------------------------------------------------------ avaliação de um vídeo gerado
+def avaliar(gerado, semente, glosa, man, sinal, entrada, emb, lim, pts_gerado, emb_gerado, fps, topk=None):
+    """Métricas e critérios de um vídeo gerado. topk: {sut: [(glosa, score), ...]}."""
+    refs = man[man.papel.isin(['semente', 'referencia_treino'])]
+    s_g = atributos_sinal(pts_gerado, fps)
+    e_g = entrada_pontos(pts_gerado)
+    mesma = refs[refs.glosa == glosa]
+    r = {'video': gerado, 'semente': semente, 'glosa': glosa}
+    r['d_preservacao'] = dtw(s_g, sinal[semente], P.PESOS)
+    # reconhecedor independente (1-NN por DTW sobre todas as referências)
+    melhores = {}
+    for ref in refs.itertuples():
+        if ref.video_id in sinal:
+            dd = dtw(s_g, sinal[ref.video_id], P.PESOS)
+            melhores[ref.glosa] = min(melhores.get(ref.glosa, np.inf), dd)
+    r['nn_glosa'] = min(melhores, key=melhores.get) if melhores else None
+    r['d_novidade_pontos'] = min(dist_entrada(e_g, entrada[v]) for v in mesma.video_id if v in entrada)
+    r['d_semente_pontos'] = dist_entrada(e_g, entrada[semente])
+    if emb_gerado is not None and emb:
+        r['d_novidade_latente'] = min(dist_cos(emb_gerado, emb[v]) for v in mesma.video_id if v in emb)
+    else:
+        r['d_novidade_latente'] = np.nan
+    r['C2'] = bool(r['d_preservacao'] <= lim['c2_preservacao_max'])
+    r['C1_pontos'] = bool(r['d_novidade_pontos'] >= lim['c1_pontos_min'])
+    r['C1_latente'] = bool(lim.get('c1_latente_min') is not None and np.isfinite(r['d_novidade_latente'])
+                           and r['d_novidade_latente'] >= lim['c1_latente_min'])
+    for sut, lst in (topk or {}).items():
+        glosas = [g for g, _ in lst] if lst else []
+        r[f'{sut}_top1'] = glosas[0] if glosas else None
+        r[f'C3_{sut}'] = bool(glosas and glosas[0] == glosa)
+        r[f'{sut}_no_top3'] = bool(glosa in glosas[:3])
+    return r
+
+
+def validade_por_sut(df, cfg):
+    """Acrescenta colunas 'valida_<sut>' combinando C1 do espaço certo, C2 e C3."""
+    for nome, s in cfg['sut'].items():
+        if not s.get('ativo') or f'C3_{nome}' not in df:
+            continue
+        if s['entrada'] == 'pixels':
+            if df['d_novidade_latente'].isna().all():
+                print(f'Aviso: V-JEPA 2 desativado; para {nome}, a validade usa só C2 e C3 (sem C1 latente).')
+                c1 = True
+            else:
+                c1 = df['C1_latente']
+        else:
+            c1 = df['C1_pontos']
+        df[f'valida_{nome}'] = c1 & df['C2'] & df[f'C3_{nome}']
+    return df

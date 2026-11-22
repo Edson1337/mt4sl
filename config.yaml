@@ -1,0 +1,100 @@
+# Configuração do ambiente de validação das estratégias de geração de sementes (MT4SL)
+# Todos os caminhos são do WSL (Linux). Ajuste os marcados com "AJUSTE".
+
+pastas:
+  trabalho: ~/mt4sl_val_trabalho            # onde ficam pontos, vídeos gerados e resultados
+  asl_citizen: ~/dados/ASL_Citizen          # AJUSTE: raiz do ASL Citizen (contém videos/ e splits/)
+  aparencias: ~/dados/aparencias            # AJUSTE: fotos (meio corpo, de frente) de pessoas que NÃO estão no ASL Citizen
+  fundos: ~/dados/fundos                    # opcional: imagens de fundo para o SMPL-X (vazio = cor sólida)
+
+asl_citizen:
+  videos: videos                            # subpasta com os .mp4
+  splits:
+    treino: splits/train.csv
+    teste: splits/test.csv
+  colunas:                                  # nomes das colunas dos CSVs de partição
+    participante: Participant ID
+    video: Video file
+    glosa: Gloss
+
+amostra:
+  semente_aleatoria: 2026
+  n_glosas: 10                              # glosas sorteadas
+  sementes_por_glosa: 2                     # vídeos de treino usados como semente (sinalizadores distintos)
+  padrao_ouro_por_glosa: 3                  # vídeos de teste (sinalizadores retidos) por glosa
+  max_referencias_treino_por_glosa: 20      # vídeos de treino usados como referência de novidade e de variação natural
+  glosas: []                                # opcional: lista fixa de glosas (vazio = sorteio)
+
+pontos:
+  fps_analise: 15                           # reamostragem para DTW e métricas
+  complexidade_mediapipe: 2
+
+identidades:
+  n_por_semente: 3                          # identidades novas por semente (além do controle sem perturbação)
+  semente_aleatoria: 7
+  perturbacao_pontos:                       # faixas (fração) usadas pela perturbação de pontos (SynLibras)
+    largura_ombros: 0.15
+    braco: 0.15
+    antebraco: 0.15
+    mao: 0.10
+    cabeca: 0.08
+    escala_global: 0.10
+    deslocamento_espaco: 0.06               # fração da largura dos ombros
+  ritmo:                                    # deformação temporal não uniforme, duração total preservada
+    amplitude: 0.12
+  smplx_beta:
+    desvio: 1.0                             # betas ~ N(0, desvio²), truncados em ±limite
+    limite: 2.0
+    n_componentes: 10
+
+synlibras:
+  ativo: true
+  repo: ~/ferramentas/SynLibras
+  checkpoint_dir: ~/ferramentas/SynLibras/checkpoints   # deve conter phoenix256_vvix_0/checkpoint_valid.pt
+  nome_rede: phoenix256_vvix_0
+  ambiente_conda: synlibras
+  gpu: 1
+  lote: 6
+
+smplx:
+  ativo: true
+  dexavatar_repo: ~/ferramentas/DexAvatar
+  modelo_dir: ~/ferramentas/DexAvatar/SMPLer-X/common/utils/human_model_files   # contém smplx/SMPLX_NEUTRAL.(npz|pkl)
+  uv_obj: ~/ferramentas/DexAvatar/dexavatar_fitting/assets/smplx_uv_new.obj
+  segmentacao_json: ~/ferramentas/smplx_vert_segmentation.json            # cores por parte do corpo (opcional)
+  texturas: ~/dados/texturas_smplx          # opcional: texturas UV (png/jpg); vazio = cores por parte
+  sapiens_checkpoint: ~/ferramentas/DexAvatar/sapiens/lite/torchscript/pose/checkpoints/sapiens_1b/sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2
+  sapiens_lote: 4                           # reduza para 2 se faltar memória na A4000 (16 GB)
+  gpu_ajuste: 0                             # GPU física usada pelo DexAvatar (Sapiens, SMPLer-X, HaMeR e otimização)
+  max_sementes: 5                           # o ajuste do DexAvatar é caro: comece com poucas sementes
+  gpu_recuperacao: 1
+  tolerancia_recuperacao_mm: 5.0
+
+blender:
+  executavel: ~/ferramentas/blender-4.2.3-linux-x64/blender
+  motor: CYCLES                             # CYCLES é o mais estável sem tela no WSL
+  amostras: 32
+  gpu: 1
+
+filtro:
+  quantil_novidade: 0.25                    # C1: distância ao treino >= quantil dos sinalizadores retidos
+  quantil_preservacao: 0.95                 # C2: distância à semente <= quantil da variação natural entre sinalizadores
+  vjepa:
+    ativo: true
+    modelo: facebook/vjepa2-vitl-fpc64-256
+    quadros: 64
+    gpu: 1
+
+sut:                                        # cada SUT é um comando que grava um JSON com o top-k
+  i3d:
+    ativo: false                            # AJUSTE: ative quando o wrapper estiver pronto
+    entrada: pixels
+    ambiente_conda: asl_citizen
+    comando: "python ~/ferramentas/sut_wrapper.py --modelo i3d --video {video} --saida {saida} --topk 3"
+    gpu: 1
+  stgcn:
+    ativo: false
+    entrada: pontos
+    ambiente_conda: asl_citizen
+    comando: "python ~/ferramentas/sut_wrapper.py --modelo stgcn --video {video} --saida {saida} --topk 3"
+    gpu: 1
