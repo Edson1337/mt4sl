@@ -22,6 +22,8 @@ fi
 if ! conda env list | grep -q "^dexavatar "; then
   conda create -n dexavatar -y python=3.10
   conda activate dexavatar
+  # setuptools >= 81 removeu o pkg_resources, exigido para compilar o mmcv 1.3.9 com --no-build-isolation
+  pip install "setuptools<70"
   bash scripts/env_install.sh
   bash scripts/bug_fix_dexavatar.sh
   conda deactivate
@@ -62,6 +64,11 @@ mkdir -p "$SAP"
       sapiens_lite_host/torchscript/pose/checkpoints/sapiens_1b/sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2 \
       --local-dir /tmp/sapiens_hf && mv /tmp/sapiens_hf/sapiens_lite_host/torchscript/pose/checkpoints/sapiens_1b/*.pt2 "$SAP/"; } || true
 (cd hamer && [ -d _DATA/hamer_ckpts ] || bash fetch_demo_data.sh) || true
+# o gdown entrega zips: extrai cada um no lugar que o DexAvatar espera
+[ -f checkpoints_drive/smpler_x_h32.pth.tar ] && mv checkpoints_drive/smpler_x_h32.pth.tar checkpoints/
+[ -f checkpoints_drive/mmdet.zip ] && unzip -oq checkpoints_drive/mmdet.zip -d checkpoints/
+[ -f checkpoints_drive/human_model_files.zip ] && unzip -oq checkpoints_drive/human_model_files.zip -d SMPLer-X/common/utils/
+for z in priors_drive/sign*poser.zip; do [ -f "$z" ] && unzip -oq "$z" -d dexavatar_fitting/smplifyx/; done
 conda deactivate
 
 cat <<'MSG'
