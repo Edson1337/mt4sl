@@ -46,7 +46,8 @@ fi
 if ! conda env list | grep -q "^sapiens_lite "; then
   conda create -n sapiens_lite python=3.10 -y
   conda activate sapiens_lite
-  conda install -y pytorch torchvision torchaudio pytorch-cuda=12.1 -c pytorch -c nvidia
+  # pelo pip: no Miniforge o "conda install pytorch" resolve para a versão CPU do conda-forge
+  pip install torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu121
   pip install opencv-python tqdm json-tricks
   conda deactivate
 fi
