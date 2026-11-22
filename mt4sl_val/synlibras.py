@@ -26,7 +26,7 @@ def checar(cfg):
     return {'repo': Path(s['repo'], 'transfer.py').exists(), 'checkpoint': ck.exists(), 'caminho_checkpoint': str(ck)}
 
 
-def preparar_aparencia(img_rgb, complexidade=1, escala=2.6):
+def preparar_aparencia(img_rgb, complexidade=1, escala=3.0):
     """Recorta uma foto de meio corpo no mesmo enquadramento usado para os pontos (260 x 260)."""
     d = P.extrair(None, quadros=[img_rgb], complexidade=complexidade, estatico=True)
     if not np.isfinite(d['pose'][0, P.OMBRO_E, 0]):
@@ -63,7 +63,7 @@ def gerar(cfg, semente_id, video, pts, ident, aparencia_rgb, pasta_saida, manter
     t0 = time.time()
     px = P.para_pixels(pts)
     novo = nova_identidade_pontos(px, ident)
-    escala = s.get('escala_caixa', 2.6)
+    escala = s.get('escala_caixa', 3.0)
     caixa = P.caixa_tronco(novo, escala)
     if aparencia_rgb is None:  # controle: quadro de repouso antes do sinal (no meio do sinal, mãos tapam o rosto)
         quadros, _ = ler_video(video)

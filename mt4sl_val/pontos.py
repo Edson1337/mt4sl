@@ -148,7 +148,7 @@ def classe_maos(d):
 
 
 # ------------------------------------------------------------------ recorte e OpenPose
-def caixa_tronco(d, escala=2.6):
+def caixa_tronco(d, escala=3.0):
     """Caixa quadrada no enquadramento do PHOENIX: meio corpo, cabeça perto do topo, lado = escala x ombros.
 
     Depende só de ombros e nariz (medianas do vídeo), então foto e vídeo saem na mesma escala,
@@ -158,7 +158,7 @@ def caixa_tronco(d, escala=2.6):
     pose = p['pose'][..., :2]
     larg = np.nanmedian(np.linalg.norm(pose[:, OMBRO_E] - pose[:, OMBRO_D], axis=1))
     cx = np.nanmedian((pose[:, OMBRO_E, 0] + pose[:, OMBRO_D, 0]) / 2)
-    topo = np.nanmedian(pose[:, NARIZ, 1]) - 1.0 * larg
+    topo = np.nanmedian(pose[:, NARIZ, 1]) - 0.7 * larg  # topo da cabeça fica ~0,5 acima do nariz
     lado = escala * larg
     return float(cx - lado / 2), float(topo), float(lado)
 
