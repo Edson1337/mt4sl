@@ -77,6 +77,20 @@ Copie a URL com `?token=`. No Colab, abra `validacao_sementes.ipynb` (*Arquivo >
 - `geracao/<estrategia>/<semente>/<identidade>/video.mp4` e `meta.json`: o vídeo e, no meta, a identidade, o hash e os tempos.
 - `avaliacao/resultados.csv`, `resumo.csv`, `sut_originais.csv` e `figuras/`.
 
+## Limpeza ao fim do experimento (máquina compartilhada)
+
+Só a amostra do manifesto é extraída do ASL Citizen (cerca de 100 MB). O zip de 43 GB fica em `~/dados/ASL_Citizen.zip` enquanto o experimento durar, para reextrair vídeos se o bloco `amostra:` do `config.yaml` mudar. Ao terminar:
+
+1. No WSL: `rm ~/dados/ASL_Citizen.zip`. A licença do ASL Citizen também exige apagar os dados e as cópias ao fim da pesquisa, incluindo `~/dados/ASL_Citizen` e os vídeos gerados em `pastas.trabalho`.
+2. O disco virtual do WSL não diminui sozinho. Feche o WSL e, no **PowerShell como administrador**, rode:
+   ```powershell
+   wsl --shutdown
+   $vhd = (Get-ChildItem -Path "$env:LOCALAPPDATA\Packages" -Recurse -Filter ext4.vhdx -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+   $vhd   # confira se termina em ext4.vhdx
+   "select vdisk file=`"$vhd`"`nattach vdisk readonly`ncompact vdisk`ndetach vdisk" | Out-File -Encoding ascii $env:TEMP\compactar.txt
+   diskpart /s $env:TEMP\compactar.txt
+   ```
+
 ## O que foi verificado e o que não foi
 
 Verificado sem GPU e sem os arquivos licenciados, com dados sintéticos:
