@@ -32,11 +32,11 @@ mt4sl_validacao/
 
 **1. Memória do WSL.** Por padrão, o WSL usa metade da RAM (12 GB numa máquina de 24 GB). Copie `setup/wslconfig.exemplo` para `C:\Users\<você>\.wslconfig` e rode `wsl --shutdown` no PowerShell. O driver NVIDIA fica só no Windows; não instale driver dentro do WSL.
 
-**2. Copie esta pasta para `~/mt4sl_validacao` no WSL** (pelo Explorer em `\\wsl$\Ubuntu\home\<usuário>\` ou com `cp` a partir de `/mnt/c/...`).
+**2. Clone este repositório em `~/mt4sl-seed-validation` no WSL** (`git clone https://github.com/Edson1337/mt4sl-seed-validation.git ~/mt4sl-seed-validation`).
 
 **3. Instale, na ordem:**
 ```bash
-cd ~/mt4sl_validacao/setup
+cd ~/mt4sl-seed-validation/setup
 bash 01_base_wsl.sh      # rode duas vezes: a primeira instala o Miniforge e pede para reabrir o terminal
 bash 02_env_mt4sl.sh     # ambiente do notebook
 bash 03_synlibras.sh     # SynLibras e checkpoint (~860 MB)
@@ -58,7 +58,7 @@ bash 05_blender.sh       # Blender 4.2 LTS sem interface
 
 **7. Abra o notebook no Colab, rodando no WSL:**
 ```bash
-bash ~/mt4sl_validacao/setup/iniciar_jupyter_colab.sh
+bash ~/mt4sl-seed-validation/setup/iniciar_jupyter_colab.sh
 ```
 Copie a URL com `?token=`. No Colab, abra `validacao_sementes.ipynb` (*Arquivo > Fazer upload*), clique em *Conectar > Conectar a um ambiente de execução local* e cole a URL. Rode as células na ordem. A primeira (checagem) mostra em vermelho o que falta.
 
