@@ -1,6 +1,6 @@
 """Execução dos modelos sob teste (I3D, ST-GCN) por comando externo, com cache por hash do vídeo.
 
-Contrato do comando (ver sut_wrapper_modelo.py): recebe {video} e {saida}; grava em {saida} um JSON
+Contrato do comando (ver sut_wrapper.py): recebe {video} e {saida}; grava em {saida} um JSON
 {"topk": [["GLOSA", score], ...]} com as glosas escritas como nos CSVs do ASL Citizen.
 """
 from __future__ import annotations

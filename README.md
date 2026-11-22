@@ -20,7 +20,7 @@ Cada semente gera também um **controle** (sem perturbação), que mede quanto d
 mt4sl_validacao/
 ├── validacao_sementes.ipynb   # notebook (Colab conectado ao WSL)
 ├── config.yaml                # caminhos e parâmetros (ajuste antes de rodar)
-├── sut_wrapper_modelo.py      # modelo de wrapper para o I3D e o ST-GCN
+├── sut_wrapper.py             # I3D e ST-GCN oficiais do ASL Citizen (modelos sob teste)
 ├── setup/                     # instalação no WSL (rode na ordem)
 │   ├── wslconfig.exemplo
 │   ├── 01_base_wsl.sh   02_env_mt4sl.sh   03_synlibras.sh   04_dexavatar.sh   05_blender.sh
@@ -54,7 +54,7 @@ bash 05_blender.sh       # Blender 4.2 LTS sem interface
 - **Fotos de aparência para o SynLibras:** meio corpo, de frente, uma por identidade, em `pastas.aparencias`. Elas devem ser de pessoas que **não** estão no ASL Citizen e que consentiram com o uso. Nunca use quadros dos sinalizadores de teste: isso contaminaria o padrão-ouro.
 - **Fundos (opcional):** em `pastas.fundos`, para o SMPL-X.
 
-**6. Modelos sob teste.** Copie `sut_wrapper_modelo.py` para `~/ferramentas/sut_wrapper.py` e preencha `carregar_modelo` e `prever` com o código que você já usa para o I3D e o ST-GCN. Depois ative cada um em `sut` no `config.yaml`, com o nome do ambiente conda dos modelos.
+**6. Modelos sob teste.** `bash setup/06_suts.sh` clona o código oficial do ASL Citizen (`microsoft/ASL-citizen-code`, MIT) e baixa os pesos v1.0 do I3D e do ST-GCN para `~/ferramentas`. O `sut_wrapper.py` roda no ambiente `mt4sl` e reproduz o pré-processamento de teste dos autores, com duas diferenças: o I3D completa vídeos curtos sempre com o último quadro (no original, primeiro ou último ao acaso), e o ST-GCN usa o MediaPipe 0.10.14 em vez do 0.8.11. Depois do teste, ative cada um em `sut` no `config.yaml`.
 
 **7. Abra o notebook no Colab, rodando no WSL:**
 ```bash
