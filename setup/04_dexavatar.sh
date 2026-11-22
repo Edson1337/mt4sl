@@ -57,8 +57,10 @@ mkdir -p checkpoints dexavatar_fitting/smplifyx
 SAP=sapiens/lite/torchscript/pose/checkpoints/sapiens_1b
 mkdir -p "$SAP"
 [ -f "$SAP/sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2" ] || \
-  wget -q -O "$SAP/sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2" \
-    https://huggingface.co/noahcao/sapiens-pose-coco/resolve/main/sapiens_lite_host/torchscript/pose/checkpoints/sapiens_1b/sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2 || true
+  { # repositório com acesso restrito (gated): aceite os termos na página e rode "huggingface-cli login" antes
+    huggingface-cli download noahcao/sapiens-pose-coco \
+      sapiens_lite_host/torchscript/pose/checkpoints/sapiens_1b/sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2 \
+      --local-dir /tmp/sapiens_hf && mv /tmp/sapiens_hf/sapiens_lite_host/torchscript/pose/checkpoints/sapiens_1b/*.pt2 "$SAP/"; } || true
 (cd hamer && [ -d _DATA/hamer_ckpts ] || bash fetch_demo_data.sh) || true
 conda deactivate
 
@@ -75,7 +77,7 @@ cat <<'MSG'
 3. MANO (conta em https://mano.is.tue.mpg.de): coloque MANO_RIGHT.pkl em hamer/_DATA/data/mano/
 4. Se o download do Sapiens pelo Hugging Face falhar, baixe o arquivo
      sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2
-   em https://huggingface.co/facebook/sapiens e coloque em sapiens/lite/torchscript/pose/checkpoints/sapiens_1b/
+   em https://huggingface.co/noahcao/sapiens-pose-coco (aceite os termos e rode huggingface-cli login) e coloque em sapiens/lite/torchscript/pose/checkpoints/sapiens_1b/
 Depois rode a célula de checagem do notebook: ela confere cada item.
 ================================================
 MSG
