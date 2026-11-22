@@ -57,7 +57,8 @@ mkdir -p checkpoints dexavatar_fitting/smplifyx
 SAP=sapiens/lite/torchscript/pose/checkpoints/sapiens_1b
 mkdir -p "$SAP"
 [ -f "$SAP/sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2" ] || \
-  huggingface-cli download facebook/sapiens-pose-1b-torchscript sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2 --local-dir "$SAP" || true
+  wget -q -O "$SAP/sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2" \
+    https://huggingface.co/noahcao/sapiens-pose-coco/resolve/main/sapiens_lite_host/torchscript/pose/checkpoints/sapiens_1b/sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2 || true
 (cd hamer && [ -d _DATA/hamer_ckpts ] || bash fetch_demo_data.sh) || true
 conda deactivate
 
