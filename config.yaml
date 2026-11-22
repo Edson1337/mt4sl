@@ -66,7 +66,8 @@ smplx:
   texturas: ~/dados/texturas_smplx          # opcional: texturas UV (png/jpg); vazio = cores por parte
   sapiens_checkpoint: ~/ferramentas/DexAvatar/sapiens/lite/torchscript/pose/checkpoints/sapiens_1b/sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2
   sapiens_lote: 4                           # reduza para 2 se faltar memória na A4000 (16 GB)
-  gpu_ajuste: 0                             # GPU física usada pelo DexAvatar (Sapiens, SMPLer-X, HaMeR e otimização)
+  gpu_ajuste: [0, 1]                        # GPUs físicas do DexAvatar; as sementes alternam entre elas
+  ajustes_paralelos: 4                      # sementes ajustadas ao mesmo tempo (a otimização usa ~1 núcleo, ~1,7 GB de RAM e < 1 GB de GPU)
   max_sementes: 5                           # o ajuste do DexAvatar é caro: comece com poucas sementes
   gpu_recuperacao: 1
   tolerancia_recuperacao_mm: 5.0

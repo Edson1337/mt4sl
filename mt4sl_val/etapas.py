@@ -88,6 +88,31 @@ def etapa_synlibras(cfg, man, pts, idents, limite_sementes=None):
     return metas
 
 
+def _ajustar_em_paralelo(cfg, sementes, pts):
+    """DexAvatar nas sementes ainda sem ajuste.json, `smplx.ajustes_paralelos` por vez, alternando as GPUs.
+
+    A otimização usa um núcleo de CPU e < 1 GB de GPU, então várias cabem juntas. O preparo é sequencial
+    porque escreve nos arquivos compartilhados data/signs.txt e data/segment.json do repositório.
+    """
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    faltam = [s for s in sementes.itertuples() if not (cfg.pasta('geracao', 'smplx', s.video_id) / 'ajuste.json').exists()]
+    if not faltam:
+        return
+    infos = {s.video_id: smplx_pipeline.preparar(cfg, s.video_id, s.caminho, pts[s.video_id]) for s in faltam}
+    gpus = smplx_pipeline.gpus_ajuste(cfg)
+    with ThreadPoolExecutor(max_workers=int(cfg['smplx'].get('ajustes_paralelos', 1))) as ex:
+        fut = {ex.submit(smplx_pipeline.rodar_dexavatar, cfg, s.video_id, gpu=gpus[i % len(gpus)]): s.video_id
+               for i, s in enumerate(faltam)}
+        for f in tqdm(as_completed(fut), total=len(fut), desc='DexAvatar'):
+            vid = fut[f]
+            try:
+                infos[vid]['dexavatar_s'] = f.result()
+            except Exception as e:  # uma semente com erro não derruba as outras
+                print(f'Aviso: DexAvatar falhou em {vid}: {e}')
+                continue
+            salvar_json(infos[vid], cfg.pasta('geracao', 'smplx', vid) / 'ajuste.json')
+
+
 def etapa_smplx(cfg, man, pts, idents, limite_sementes=None):
     """Ajuste com o DexAvatar (caro, uma vez por semente) e renderização de cada identidade."""
     lim = limite_sementes or cfg['smplx'].get('max_sementes')
@@ -97,16 +122,14 @@ def etapa_smplx(cfg, man, pts, idents, limite_sementes=None):
     if cfg['pastas'].get('fundos') and fd.exists():
         import cv2
         fundos = [cv2.cvtColor(cv2.imread(str(p)), cv2.COLOR_BGR2RGB) for p in sorted(fd.glob('*')) if p.suffix.lower() in ('.jpg', '.jpeg', '.png')]
+    _ajustar_em_paralelo(cfg, sementes, pts)
     metas, ajustes = [], []
     for s in tqdm(list(sementes.itertuples()), desc='SMPL-X'):
         base = cfg.pasta('geracao', 'smplx', s.video_id)
         reg = base / 'ajuste.json'
-        if reg.exists():
-            info = ler_json(reg)
-        else:
-            info = smplx_pipeline.preparar(cfg, s.video_id, s.caminho, pts[s.video_id])
-            info['dexavatar_s'] = smplx_pipeline.rodar_dexavatar(cfg, s.video_id)
-            salvar_json(info, reg)
+        if not reg.exists():
+            continue  # o ajuste falhou (aviso acima)
+        info = ler_json(reg)
         rec_arq = base / 'recuperado.npz'
         if rec_arq.exists():
             rec = dict(np.load(rec_arq))

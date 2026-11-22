@@ -64,7 +64,7 @@ Copie a URL com `?token=`. No Colab, abra `validacao_sementes.ipynb` (*Arquivo >
 
 ## GPUs e tempo
 
-- **GPU 0:** DexAvatar (Sapiens, SMPLer-X, HaMeR e otimização), via `smplx.gpu_ajuste`.
+- **GPUs 0 e 1:** DexAvatar (Sapiens, SMPLer-X, HaMeR e otimização), via `smplx.gpu_ajuste`. A otimização é limitada pela CPU (um núcleo por semente), então `smplx.ajustes_paralelos` sementes rodam juntas; as etapas pesadas rodam uma por GPU de cada vez.
 - **GPU 1:** SynLibras, recuperação dos parâmetros, Blender, V-JEPA 2 e os modelos sob teste.
 - Comece com **uma semente** em cada estratégia, como o notebook já faz, e veja o tempo real. O artigo do DexAvatar não informa o tempo de execução, e a otimização é a parte cara. A célula seguinte estima o total para `smplx.max_sementes`.
 - Se faltar memória na A4000 (16 GB), troque o Sapiens 1B pelo 0.6B ou reduza `smplx.sapiens_lote`.
