@@ -17,6 +17,9 @@ if [ ! -f sapiens/lite/demo/vis_pose.py ]; then
   rm -rf sapiens && git clone https://github.com/facebookresearch/sapiens.git sapiens
   git -C sapiens checkout 08dce797f7b40f5b41388f518cac85535c3f5d13
 fi
+# vis_pose.py usa torch._inductor.config sem importá-lo; o PyTorch 2.4 não o carrega sozinho
+grep -q '^import torch._inductor.config' sapiens/lite/demo/vis_pose.py || \
+  sed -i 's/^import torch$/import torch\nimport torch._inductor.config/' sapiens/lite/demo/vis_pose.py
 
 # --- ambiente principal do DexAvatar (Python 3.10, PyTorch 2.1.1, CUDA 12.1; compila extensões, demora)
 if ! conda env list | grep -q "^dexavatar "; then
