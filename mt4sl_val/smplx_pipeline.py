@@ -129,6 +129,8 @@ def rodar_dexavatar(cfg, semente_id, refazer=False):
     # 2. SMPLer-X (estimativa inicial do corpo)
     cmd = f"python script_smplerx.py --path {raiz} --split_num 1 --gpu_id {g} --output_path {saida}"
     tempos['smplerx_s'] = rodar_no_ambiente('smpler_x', cmd, cwd=r / 'SMPLer-X/main', log=saida / 'log_2_smplerx.txt')
+    if not any((saida / 'smplerx/smplx').glob('*')):  # script_smplerx.py ignora o código de saída do inference.py
+        raise RuntimeError(f'O SMPLer-X não produziu parâmetros; veja {saida / "log_2_smplerx.txt"}.')
     # 3. forma média e HaMeR (mãos)
     cmd = (f"python M3_mean_shape_smplerx.py --input_path {raiz} --output_path {saida} && echo neutral > {saida}/gender.txt && "
            f"cd hamer && python demo.py --img_folder {raiz}/images --out_folder {saida}/hamer --batch_size=48 "
