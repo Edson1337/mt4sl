@@ -49,15 +49,24 @@ def sortear_identidades(cfg, n=None, semente=None):
     return ids
 
 
-ESCALAVEIS = ('largura_ombros', 'braco', 'antebraco', 'mao', 'cabeca', 'amplitude')
+PROPORCOES = ('largura_ombros', 'braco', 'antebraco', 'mao', 'cabeca')
+
+
+def fatores_componentes(f):
+    """f numérico vale para os três componentes; ou dict com 'proporcoes', 'amplitude', 'ritmo' (ausente = 1)."""
+    if isinstance(f, dict):
+        return {k: float(f.get(k, 1)) for k in ('proporcoes', 'amplitude', 'ritmo')}
+    return dict.fromkeys(('proporcoes', 'amplitude', 'ritmo'), float(f))
 
 
 def escalar_identidade(ident, f):
-    """Mesma identidade com a perturbação multiplicada por f (desvios de 1 e ritmo); o controle não muda. Usada na varredura."""
+    """Mesma identidade com os desvios multiplicados (ver fatores_componentes); o controle não muda. Usada na varredura."""
     if ident.get('controle'):
         return ident
-    q = {k: (1 + (v - 1) * f if k in ESCALAVEIS else v) for k, v in ident['pontos'].items()}
-    r = dict(ident['ritmo'], c=float(np.clip(ident['ritmo']['c'] * f, -0.9, 0.9)))  # |c| < 1 mantém o tempo monotônico
+    fc = fatores_componentes(f)
+    q = {k: (1 + (v - 1) * fc['proporcoes'] if k in PROPORCOES else v) for k, v in ident['pontos'].items()}
+    q['amplitude'] = 1 + (ident['pontos'].get('amplitude', 1.0) - 1) * fc['amplitude']
+    r = dict(ident['ritmo'], c=float(np.clip(ident['ritmo']['c'] * fc['ritmo'], -0.9, 0.9)))  # |c| < 1 mantém o tempo monotônico
     return {**ident, 'pontos': q, 'ritmo': r}
 
 

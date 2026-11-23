@@ -225,14 +225,21 @@ def etapa_avaliacao(cfg, man, pts, emb, lim, sinal, entrada, metas, arquivo='res
 def etapa_varredura(cfg, man, pts, idents, emb, lim, sinal, entrada, fatores=(1, 1.5, 2, 3)):
     """Perturbação de pontos com a intensidade multiplicada por cada fator: C1, C2 e C3 dos SUTs de pontos e plausibilidade.
 
+    Cada fator é um número (vale para proporções, amplitude e ritmo) ou um dict, ex.: {'amplitude': 3, 'proporcoes': 1.5}.
+
     Implausível = algum extremo do movimento (filtro.cinematica) fora da faixa 1%-99% dos vídeos reais da amostra; a linha
     'reais (referência)' mostra quantos vídeos reais já caem fora, que é a taxa de base para comparar.
     Devolve (resumo por fator, fração fora da faixa por medida, linhas por vídeo).
     """
-    metas = []
-    for f in fatores:  # fator 1 reaproveita a estratégia de pontos já avaliada; os outros não repetem o controle
-        ids_f = idents if f == 1 else [perturbacao.escalar_identidade(i, f) for i in idents[1:]]
-        metas += etapa_pontos_perturbados(cfg, man, pts, ids_f, nome='pontos' if f == 1 else f'pontos_x{f:g}')
+    metas, rotulos = [], {}
+    for f in fatores:  # tudo 1 reaproveita a estratégia de pontos já avaliada; os outros não repetem o controle
+        fc = perturbacao.fatores_componentes(f)
+        um = all(v == 1 for v in fc.values())
+        rot = f'x{f:g}' if not isinstance(f, dict) else 'p{proporcoes:g}_a{amplitude:g}_r{ritmo:g}'.format(**fc)
+        nome = 'pontos' if um else f'pontos_{rot}'
+        rotulos[nome] = 'x1' if um else rot
+        ids_f = idents if um else [perturbacao.escalar_identidade(i, f) for i in idents[1:]]
+        metas += etapa_pontos_perturbados(cfg, man, pts, ids_f, nome=nome)
     df = etapa_avaliacao(cfg, man, pts, emb, lim, sinal, entrada, metas, arquivo='varredura.csv')
     reais = pd.DataFrame([filtro.cinematica(pts[v]) for v in man.video_id if v in pts])
     faixa = reais.quantile([0.01, 0.99])
@@ -241,7 +248,7 @@ def etapa_varredura(cfg, man, pts, idents, emb, lim, sinal, entrada, fatores=(1,
     fora = (cin[faixa.columns] < faixa.loc[0.01]) | (cin[faixa.columns] > faixa.loc[0.99])
     cin['implausivel'] = fora.any(axis=1)
     df = df.merge(cin, on=['semente', 'estrategia', 'identidade'])
-    df['fator'] = df.estrategia.map(lambda e: 1.0 if e == 'pontos' else float(e.split('_x')[1]))
+    df['fator'] = df.estrategia.map(rotulos)
     novas = df[df.identidade != 'controle']
     cols = {'n': ('video', 'count'), 'C1_pontos': ('C1_pontos', 'mean'), 'C2': ('C2', 'mean'),
             'implausivel': ('implausivel', 'mean')}
@@ -251,12 +258,12 @@ def etapa_varredura(cfg, man, pts, idents, emb, lim, sinal, entrada, fatores=(1,
         cols[f'valida_{n}'] = (f'valida_{n}', 'mean')
         novas = novas.assign(**{f'valida_plausivel_{n}': novas[f'valida_{n}'].astype(bool) & ~novas['implausivel']})
         cols[f'valida_plausivel_{n}'] = (f'valida_plausivel_{n}', 'mean')
-    res = novas.groupby('fator').agg(**cols).round(3)
+    res = novas.groupby('fator', sort=False).agg(**cols).round(3)
     por_medida = pd.concat([fora, cin[['estrategia', 'identidade']]], axis=1)
-    por_medida = por_medida[por_medida.identidade != 'controle'].groupby('estrategia')[list(faixa.columns)].mean()
+    por_medida = por_medida[por_medida.identidade != 'controle'].groupby('estrategia', sort=False)[list(faixa.columns)].mean()
     fora_reais = (reais < faixa.loc[0.01]) | (reais > faixa.loc[0.99])  # base: quanto um vídeo real já cai fora
     por_medida.loc['reais (referência)'] = fora_reais.mean()
-    por_medida['qualquer'] = list(cin[cin.identidade != 'controle'].groupby('estrategia')['implausivel'].mean()) + [fora_reais.any(axis=1).mean()]
+    por_medida['qualquer'] = list(cin[cin.identidade != 'controle'].groupby('estrategia', sort=False)['implausivel'].mean()) + [fora_reais.any(axis=1).mean()]
     por_medida = por_medida.round(2)
     return res, por_medida, df
 
