@@ -7,6 +7,7 @@ vídeo; é o que a estratégia de pontos usa. Para frases, cada item do top-k é
 """
 from __future__ import annotations
 
+import shlex
 from pathlib import Path
 
 from .util import ler_json, rodar_no_ambiente, sha256
@@ -18,7 +19,7 @@ def prever(cfg, nome, video, pasta_cache, pontos=False):
     saida = Path(pasta_cache) / nome / f'{h}.json'
     if not saida.exists():
         saida.parent.mkdir(parents=True, exist_ok=True)
-        cmd = s['comando_pontos' if pontos else 'comando'].format(video=str(video), pontos=str(video), saida=str(saida))
+        cmd = s['comando_pontos' if pontos else 'comando'].format(video=shlex.quote(str(video)), pontos=shlex.quote(str(video)), saida=shlex.quote(str(saida)))
         for tentativa in range(3):  # o I3D cai com SIGSEGV em ~1 de 10 execuções no WSL, sem relação com o vídeo
             try:
                 rodar_no_ambiente(s.get('ambiente_conda'), cmd, log=str(saida) + '.log', gpu=s.get('gpu'))

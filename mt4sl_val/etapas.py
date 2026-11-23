@@ -18,9 +18,13 @@ def etapa_amostra(cfg, refazer=False):
     if destino.exists() and not refazer:
         man = pd.read_csv(destino)
         man['existe'] = man.caminho.map(lambda c: Path(c).exists())  # os vídeos podem ter sido extraídos depois do sorteio
-        return man
-    man = amostra.montar_amostra(cfg)
-    man.to_csv(destino, index=False)
+    else:
+        man = amostra.montar_amostra(cfg)
+        man.to_csv(destino, index=False)
+    # o id vira nome de pasta, argumento de shell e campo do data/signs.txt do DexAvatar (separado por espaço);
+    # há ids com espaço no ASL Citizen (ex.: "...-PICK 2"). O caminho do vídeo continua o original.
+    man['video_id'] = man.video_id.astype(str).str.replace(r'\s+', '_', regex=True)
+    assert man.video_id.is_unique, 'ids repetidos depois de trocar espaços por _'
     return man
 
 

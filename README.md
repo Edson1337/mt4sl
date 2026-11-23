@@ -94,6 +94,16 @@ Só a amostra do manifesto é extraída do ASL Citizen (cerca de 100 MB). O zip 
    diskpart /s $env:TEMP\compactar.txt
    ```
 
+## Melhorias adiadas (SynLibras)
+
+Discutidas em 23/11/2026 e seguradas para não mudar os vídeos no meio da amostra. Se entrarem, regenerar todo o SynLibras.
+
+1. **Interpolar lacunas curtas das mãos e suavizar os pontos** (Savitzky–Golay ou One Euro) só na entrada do SynLibras, controle incluído. Hoje, se falta um ponto da mão, `para_openpose` manda a mão zerada e o gerador desenha o braço sem mão; o tremor do MediaPipe vira cintilação, porque cada quadro é gerado isoladamente. A estratégia de pontos continua com os pontos crus (é o que o ST-GCN vê no treino). Não é RM: a RM2 adiciona ruído.
+2. **Encaixar o esqueleto no corpo da foto** (ombros, nariz, olhos, tamanho da cabeça medidos pelo MediaPipe na foto), mantendo movimento, amplitude e ritmo da semente perturbada. O SynLibras foi treinado com foto e pose da mesma pessoa; a diferença de corpo vira deformação.
+3. **Descartadas:** super-resolução (o I3D reduz para 256×256), interpolação de quadros (seria a RM4), filtro temporal nos quadros (borra as mãos) e retreino com o ASL Citizen (prazo; a aparência lembraria o treino).
+
+Antes de implementar, medir a fração de quadros sem mão no trecho ativo das sementes; acima de ~5%, o item 1 compensa.
+
 ## O que foi verificado e o que não foi
 
 Verificado sem GPU e sem os arquivos licenciados, com dados sintéticos:
