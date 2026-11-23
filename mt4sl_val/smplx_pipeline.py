@@ -122,8 +122,8 @@ def rodar_dexavatar(cfg, semente_id, refazer=False, gpu=None):
     r = Path(sm['dexavatar_repo'])
     raiz = Path(cfg['pastas']['trabalho']) / 'geracao/smplx/dex_entrada' / semente_id
     saida = pasta_ajuste(cfg, semente_id)
-    if not refazer and list((saida / 'smplifyx').rglob('*.obj')):
-        return None  # já ajustado
+    if not refazer and list((saida / 'smplifyx').rglob('*.obj')):  # já ajustado: devolve o tempo medido antes
+        return sum(json.loads((saida / 'tempos.json').read_text()).values()) if (saida / 'tempos.json').exists() else None
     saida.mkdir(parents=True, exist_ok=True)
     g = int(gpu if gpu is not None else gpus_ajuste(cfg)[0])
     # retoma: etapas cuja saída já existe são puladas e mantêm o tempo medido antes
@@ -156,9 +156,20 @@ def rodar_dexavatar(cfg, semente_id, refazer=False, gpu=None):
         rodar_no_ambiente('dexavatar', cmd, log=saida / 'log_3b_hamer_completar.txt')
     # 4. otimização com SignBPoser e SignHPoser
     cmd = (f"export PYTHONPATH=$PYTHONPATH:$(pwd)/smplifyx:$(pwd) && "
-           f"python script.py --path {raiz} --out_path {saida} --gpu_id {g} --split_num 1")
+           f"python script.py --path {raiz} --out_path {saida} --gpu_id 0 --split_num 1")
     salvar_json(tempos, saida / 'tempos.json')
-    tempos['otimizacao_s'] = rodar_no_ambiente('dexavatar', cmd, cwd=r / 'dexavatar_fitting', log=saida / 'log_4_otimizacao.txt')
+    # só a GPU g fica visível: o hamer.pkl guarda tensores em "cuda:0" e, com as duas visíveis, todas as otimizações
+    # o carregavam na GPU 0 física, às vezes junto com o Sapiens de outra semente (CUDA out of memory)
+    for tentativa in range(3):
+        try:
+            tempos['otimizacao_s'] = rodar_no_ambiente('dexavatar', cmd, cwd=r / 'dexavatar_fitting',
+                                                       log=saida / 'log_4_otimizacao.txt', gpu=g)
+            break
+        except RuntimeError as e:
+            if 'out of memory' not in str(e) or tentativa == 2:
+                raise
+            with _TRAVAS.setdefault(g, threading.Lock()):  # espera a etapa pesada de outra semente liberar a GPU
+                time.sleep(30)
     salvar_json(tempos, saida / 'tempos.json')
     if not list((saida / 'smplifyx').rglob('*.obj')):
         raise RuntimeError(f'A otimização não gerou malhas; veja {saida / "log_4_otimizacao.txt"}.')
