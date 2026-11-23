@@ -92,7 +92,7 @@ def etapa_synlibras(cfg, man, pts, idents, limite_sementes=None):
     return metas
 
 
-def etapa_pontos_perturbados(cfg, man, pts, idents, limite_sementes=None):
+def etapa_pontos_perturbados(cfg, man, pts, idents, limite_sementes=None, nome='pontos'):
     """Estratégia para modelos de pontos: a perturbação vai direto ao SUT, sem gerar vídeo.
 
     O modelo descarta a aparência (só vê o MediaPipe), então renderizar só acrescentaria o artefato do gerador.
@@ -102,7 +102,7 @@ def etapa_pontos_perturbados(cfg, man, pts, idents, limite_sementes=None):
     metas = []
     for s in sementes.itertuples():
         for ident in idents:
-            pasta = cfg.pasta('geracao', 'pontos', s.video_id, ident['id'])
+            pasta = cfg.pasta('geracao', nome, s.video_id, ident['id'])
             if (pasta / 'meta.json').exists():
                 metas.append(ler_json(pasta / 'meta.json'))
                 continue
@@ -111,7 +111,7 @@ def etapa_pontos_perturbados(cfg, man, pts, idents, limite_sementes=None):
             arq = pasta / 'pontos.npz'
             np.savez_compressed(arq, **novo)
             dt = time.time() - t0
-            m = {'estrategia': 'pontos', 'semente': s.video_id, 'identidade': ident, 'video': None, 'pontos': str(arq),
+            m = {'estrategia': nome, 'semente': s.video_id, 'identidade': ident, 'video': None, 'pontos': str(arq),
                  'sha256': sha256(arq), 'quadros': int(novo['pose'].shape[0]), 'tempos': {'perturbacao_s': dt},
                  'tempo_total_s': dt}
             salvar_json(m, pasta / 'meta.json')
@@ -192,7 +192,7 @@ def etapa_smplx(cfg, man, pts, idents, limite_sementes=None):
 
 
 # ------------------------------------------------------------------ avaliação
-def etapa_avaliacao(cfg, man, pts, emb, lim, sinal, entrada, metas):
+def etapa_avaliacao(cfg, man, pts, emb, lim, sinal, entrada, metas, arquivo='resultados.csv'):
     fps = cfg['pontos']['fps_analise']
     n_c1 = cfg['filtro'].get('quadros_c1', 32)
     glosa_de = dict(zip(man.video_id, man.glosa))
@@ -218,8 +218,47 @@ def etapa_avaliacao(cfg, man, pts, emb, lim, sinal, entrada, metas):
                  maos_detectadas=float(np.mean(np.isfinite(pg['lh'][:, 0, 0]) | np.isfinite(pg['rh'][:, 0, 0]))))
         linhas.append(r)
     df = filtro.validade_por_sut(pd.DataFrame(linhas), cfg)
-    df.to_csv(cfg.pasta('avaliacao') / 'resultados.csv', index=False)
+    df.to_csv(cfg.pasta('avaliacao') / arquivo, index=False)
     return df
+
+
+def etapa_varredura(cfg, man, pts, idents, emb, lim, sinal, entrada, fatores=(1, 1.5, 2, 3)):
+    """Perturbação de pontos com a intensidade multiplicada por cada fator: C1, C2 e C3 dos SUTs de pontos e plausibilidade.
+
+    Implausível = algum extremo do movimento (filtro.cinematica) fora da faixa 1%-99% dos vídeos reais da amostra; a linha
+    'reais (referência)' mostra quantos vídeos reais já caem fora, que é a taxa de base para comparar.
+    Devolve (resumo por fator, fração fora da faixa por medida, linhas por vídeo).
+    """
+    metas = []
+    for f in fatores:  # fator 1 reaproveita a estratégia de pontos já avaliada; os outros não repetem o controle
+        metas += etapa_pontos_perturbados(cfg, man, pts, idents if f == 1 else idents[1:],
+                                          nome='pontos' if f == 1 else f'pontos_x{f:g}')
+    df = etapa_avaliacao(cfg, man, pts, emb, lim, sinal, entrada, metas, arquivo='varredura.csv')
+    reais = pd.DataFrame([filtro.cinematica(pts[v]) for v in man.video_id if v in pts])
+    faixa = reais.quantile([0.01, 0.99])
+    cin = pd.DataFrame([{'semente': m['semente'], 'estrategia': m['estrategia'], 'identidade': m['identidade']['id'],
+                         **filtro.cinematica(pontos.carregar(m['pontos']))} for m in metas])
+    fora = (cin[faixa.columns] < faixa.loc[0.01]) | (cin[faixa.columns] > faixa.loc[0.99])
+    cin['implausivel'] = fora.any(axis=1)
+    df = df.merge(cin, on=['semente', 'estrategia', 'identidade'])
+    df['fator'] = df.estrategia.map(lambda e: 1.0 if e == 'pontos' else float(e.split('_x')[1]))
+    novas = df[df.identidade != 'controle']
+    cols = {'n': ('video', 'count'), 'C1_pontos': ('C1_pontos', 'mean'), 'C2': ('C2', 'mean'),
+            'implausivel': ('implausivel', 'mean')}
+    for n in sut.ativos(cfg, pontos=True):
+        cols[f'C3_{n}'] = (f'C3_{n}', 'mean')
+        cols[f'{n}_no_top3'] = (f'{n}_no_top3', 'mean')
+        cols[f'valida_{n}'] = (f'valida_{n}', 'mean')
+        novas = novas.assign(**{f'valida_plausivel_{n}': novas[f'valida_{n}'].astype(bool) & ~novas['implausivel']})
+        cols[f'valida_plausivel_{n}'] = (f'valida_plausivel_{n}', 'mean')
+    res = novas.groupby('fator').agg(**cols).round(3)
+    por_medida = pd.concat([fora, cin[['estrategia', 'identidade']]], axis=1)
+    por_medida = por_medida[por_medida.identidade != 'controle'].groupby('estrategia')[list(faixa.columns)].mean()
+    fora_reais = (reais < faixa.loc[0.01]) | (reais > faixa.loc[0.99])  # base: quanto um vídeo real já cai fora
+    por_medida.loc['reais (referência)'] = fora_reais.mean()
+    por_medida['qualquer'] = list(cin[cin.identidade != 'controle'].groupby('estrategia')['implausivel'].mean()) + [fora_reais.any(axis=1).mean()]
+    por_medida = por_medida.round(2)
+    return res, por_medida, df
 
 
 def etapa_sut_referencia(cfg, man):

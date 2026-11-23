@@ -95,6 +95,40 @@ def dist_cos(a, b):
     return float(1 - np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-12))
 
 
+def _excursao(ang):
+    """max - min de um ângulo (rad) ao longo do tempo, desfazendo os saltos de 360 graus; em graus."""
+    a = ang[np.isfinite(ang)]
+    return float(np.degrees(np.ptp(np.unwrap(a)))) if len(a) > 1 else np.nan
+
+
+def cinematica(d):
+    """Extremos do movimento no trecho ativo, por braço, para checar se a perturbação continua humanamente plausível.
+
+    alcance: maior distância pulso-pescoço; elevacao: maior ângulo do braço em relação à vertical para baixo (graus);
+    giro_braco / giro_cotovelo: excursão (máx - mín, graus, sem saltos de 360) da direção do braço e do ângulo do
+    cotovelo, que é o que a amplitude multiplica; vel: maior velocidade do pulso. Distâncias em larguras de ombro,
+    velocidade em larguras/s.
+    """
+    if not d.get('_pixels'):
+        d = P.para_pixels(d)
+    ini, fim = P.segmento_ativo(d)
+    z = d['pose'][ini:fim + 1, :, :2].astype(np.float64)
+    larg = np.nanmedian(np.linalg.norm(z[:, P.OMBRO_E] - z[:, P.OMBRO_D], axis=1))
+    pesc = (z[:, P.OMBRO_E] + z[:, P.OMBRO_D]) / 2
+    r = {}
+    for lado, (o, c, p) in {'e': (P.OMBRO_E, P.COTOVELO_E, P.PULSO_E), 'd': (P.OMBRO_D, P.COTOVELO_D, P.PULSO_D)}.items():
+        braco, ante = z[:, c] - z[:, o], z[:, p] - z[:, c]
+        cot = np.arctan2(braco[:, 0] * ante[:, 1] - braco[:, 1] * ante[:, 0], (braco * ante).sum(1))
+        elev = np.degrees(np.arccos(np.clip(braco[:, 1] / np.linalg.norm(braco, axis=1), -1, 1)))  # y da imagem cresce para baixo
+        with np.errstate(all='ignore'):
+            r[f'alcance_{lado}'] = np.nanmax(np.linalg.norm(z[:, p] - pesc, axis=1)) / larg
+            r[f'elevacao_{lado}'] = np.nanmax(elev)
+            r[f'giro_braco_{lado}'] = _excursao(np.arctan2(braco[:, 1], braco[:, 0]))
+            r[f'giro_cotovelo_{lado}'] = _excursao(cot)
+            r[f'vel_{lado}'] = np.nanmax(np.linalg.norm(np.diff(z[:, p], axis=0), axis=1)) * d['fps'] / larg
+    return r
+
+
 # ------------------------------------------------------------------ limiares
 def calcular_limiares(man, pts, emb, cfg):
     """man: manifesto; pts: video_id -> pontos; emb: video_id -> embedding (ou vazio).

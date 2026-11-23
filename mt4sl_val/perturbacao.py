@@ -49,6 +49,18 @@ def sortear_identidades(cfg, n=None, semente=None):
     return ids
 
 
+ESCALAVEIS = ('largura_ombros', 'braco', 'antebraco', 'mao', 'cabeca', 'amplitude')
+
+
+def escalar_identidade(ident, f):
+    """Mesma identidade com a perturbação multiplicada por f (desvios de 1 e ritmo); o controle não muda. Usada na varredura."""
+    if ident.get('controle'):
+        return ident
+    q = {k: (1 + (v - 1) * f if k in ESCALAVEIS else v) for k, v in ident['pontos'].items()}
+    r = dict(ident['ritmo'], c=float(np.clip(ident['ritmo']['c'] * f, -0.9, 0.9)))  # |c| < 1 mantém o tempo monotônico
+    return {**ident, 'pontos': q, 'ritmo': r}
+
+
 # ------------------------------------------------------------------ ritmo
 def mapa_temporal(T, ritmo, fps=None):
     """tau(i) em [0, T-1], monotônico, com tau(0)=0 e tau(T-1)=T-1 (duração preservada).
