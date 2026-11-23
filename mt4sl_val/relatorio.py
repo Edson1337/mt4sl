@@ -14,6 +14,9 @@ def resumo(df: pd.DataFrame, cfg) -> pd.DataFrame:
     cols = {'n': ('video', 'count'), 'tempo_medio_s': ('tempo_total_s', 'mean'),
             'C1_pontos': ('C1_pontos', 'mean'), 'C1_latente': ('C1_latente', 'mean'),
             'C2': ('C2', 'mean'), 'reconhecedor_independente': ('nn_correto', 'mean')}
+    for parte in ('C2_dtw', 'C2_maos'):  # C2_glosa = reconhecedor_independente
+        if parte in df:
+            cols[parte] = (parte, 'mean')
     for n, s in cfg['sut'].items():
         if s.get('ativo') and f'C3_{n}' in df:
             cols[f'C3_{n}'] = (f'C3_{n}', 'mean')

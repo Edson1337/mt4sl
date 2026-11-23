@@ -6,6 +6,10 @@
 - C1 (novidade) mede a distância ao vídeo de treino mais próximo da mesma glosa no espaço que o SUT consome:
   pontos normalizados pelos ombros (como o ST-GCN) para modelos de pontos e embeddings do V-JEPA 2 para modelos de pixels. O limiar é um
   quantil da novidade dos sinalizadores retidos (padrão-ouro): a semente sintética precisa ser tão nova quanto eles.
+  Medido em 23/11: esse limiar aceita 96% dos pares de glosas DIFERENTES (AUC 0,75), então sozinho não garante o sinal.
+  Por isso o C2 também exige (a) o vizinho mais próximo por DTW, entre todas as referências, ser da mesma glosa
+  (reconhecedor independente do SUT) e (b) mãos detectadas em pelo menos `filtro.fracao_maos` dos quadros em que eram
+  detectadas na semente (o DTW ignora quadros sem mão). Colunas C2_dtw, C2_glosa e C2_maos guardam cada parte.
 - C3 (reconhecimento) é o top-1 do SUT igual à glosa.
 
 Frases (sinalização contínua, ex.: CoSign): a "glosa" do manifesto é a sequência de glosas separadas por espaço e o
@@ -194,7 +198,6 @@ def avaliar(gerado, semente, glosa, man, sinal, entrada, emb, lim, pts_gerado, e
         r['d_novidade_latente'] = min(dist_cos(emb_gerado, emb[v]) for v in mesma.video_id if v in emb)
     else:
         r['d_novidade_latente'] = np.nan
-    r['C2'] = bool(r['d_preservacao'] <= lim['c2_preservacao_max'])
     r['C1_pontos'] = bool(r['d_novidade_pontos'] >= lim['c1_pontos_min'])
     r['C1_latente'] = bool(lim.get('c1_latente_min') is not None and np.isfinite(r['d_novidade_latente'])
                            and r['d_novidade_latente'] >= lim['c1_latente_min'])
@@ -204,6 +207,24 @@ def avaliar(gerado, semente, glosa, man, sinal, entrada, emb, lim, pts_gerado, e
         r[f'C3_{sut}'] = bool(glosas and glosas[0] == glosa)
         r[f'{sut}_no_top3'] = bool(glosa in glosas[:3])
     return r
+
+
+def taxa_maos(d):
+    """Fração dos quadros com pelo menos uma mão detectada."""
+    return float(np.mean(np.isfinite(d['lh'][:, 0, 0]) | np.isfinite(d['rh'][:, 0, 0])))
+
+
+def recalcular_c2(df, pts, lim, cfg):
+    """C2 = distância DTW <= limiar E vizinho mais próximo da mesma glosa E mãos presentes; depois refaz a validade.
+
+    Funciona sobre um df já avaliado (precisa de d_preservacao, nn_glosa, glosa, maos_detectadas e semente).
+    """
+    maos_semente = df['semente'].map(lambda s: taxa_maos(pts[s]))
+    df['C2_dtw'] = df['d_preservacao'] <= lim['c2_preservacao_max']
+    df['C2_glosa'] = df['nn_glosa'] == df['glosa']
+    df['C2_maos'] = df['maos_detectadas'] >= cfg['filtro'].get('fracao_maos', 0.5) * maos_semente
+    df['C2'] = df['C2_dtw'] & df['C2_glosa'] & df['C2_maos']
+    return validade_por_sut(df, cfg)
 
 
 def validade_por_sut(df, cfg):
@@ -222,5 +243,5 @@ def validade_por_sut(df, cfg):
         c3 = df[f'C3_{nome}']  # NaN onde o SUT não se aplica (ex.: I3D na estratégia de pontos)
         df[f'C3_{nome}'] = c3.astype(float)
         df[f'{nome}_no_top3'] = df[f'{nome}_no_top3'].astype(float)
-        df[f'valida_{nome}'] = (c1 & df['C2'] & c3.fillna(False).astype(bool)).astype(float).where(c3.notna())
+        df[f'valida_{nome}'] = (c1 & df['C2'] & (c3 == 1)).astype(float).where(c3.notna())
     return df

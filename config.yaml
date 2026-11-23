@@ -83,6 +83,7 @@ filtro:
   quantil_novidade: 0.25                    # C1: distância ao treino >= quantil dos sinalizadores retidos
   quadros_c1: 32                            # quadros do trecho ativo no C1 de pontos; frases: ~32 por sinal
   quantil_preservacao: 0.95                 # C2: distância à semente <= quantil da variação natural entre sinalizadores
+  fracao_maos: 0.5                          # C2: mãos detectadas em >= esta fração dos quadros em que eram detectadas na semente
   vjepa:
     ativo: true
     modelo: facebook/vjepa2-vitl-fpc64-256

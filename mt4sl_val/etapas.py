@@ -215,9 +215,9 @@ def etapa_avaliacao(cfg, man, pts, emb, lim, sinal, entrada, metas, arquivo='res
             topk = sut.prever_todos(cfg, m['video'], cache_sut)
         r = filtro.avaliar(vid, m['semente'], glosa_de[m['semente']], man, sinal, entrada, emb, lim, pg, eg, fps, topk, n_c1)
         r.update(estrategia=m['estrategia'], identidade=m['identidade']['id'], tempo_total_s=m['tempo_total_s'],
-                 maos_detectadas=float(np.mean(np.isfinite(pg['lh'][:, 0, 0]) | np.isfinite(pg['rh'][:, 0, 0]))))
+                 maos_detectadas=filtro.taxa_maos(pg))
         linhas.append(r)
-    df = filtro.validade_por_sut(pd.DataFrame(linhas), cfg)
+    df = filtro.recalcular_c2(pd.DataFrame(linhas), pts, lim, cfg)
     df.to_csv(cfg.pasta('avaliacao') / arquivo, index=False)
     return df
 
@@ -250,7 +250,8 @@ def etapa_varredura(cfg, man, pts, idents, emb, lim, sinal, entrada, fatores=(1,
     df = df.merge(cin, on=['semente', 'estrategia', 'identidade'])
     df['fator'] = df.estrategia.map(rotulos)
     novas = df[df.identidade != 'controle']
-    cols = {'n': ('video', 'count'), 'C1_pontos': ('C1_pontos', 'mean'), 'C2': ('C2', 'mean'),
+    cols = {'n': ('video', 'count'), 'C1_pontos': ('C1_pontos', 'mean'), 'C2': ('C2', 'mean'), 'C2_glosa': ('C2_glosa', 'mean'),
+            'C2_maos': ('C2_maos', 'mean'),
             'implausivel': ('implausivel', 'mean')}
     for n in sut.ativos(cfg, pontos=True):
         cols[f'C3_{n}'] = (f'C3_{n}', 'mean')
