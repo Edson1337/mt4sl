@@ -38,8 +38,8 @@ identidades:
     antebraco: 0.15
     mao: 0.10
     cabeca: 0.08
-    escala_global: 0.10
-    deslocamento_espaco: 0.06               # fração da largura dos ombros (escala_global e deslocamento somem na normalização do ST-GCN)
+    escala_global: 0.0                      # desligado: zoom e deslocamento são mudanças de câmera (mesma família da RM3),
+    deslocamento_espaco: 0.0                # não do sinalizador, e somem na normalização do ST-GCN. Zerar não muda o resto do sorteio
     amplitude: 0.20                         # tamanho do movimento dos braços (giro em torno da direção média); sobrevive à normalização
   ritmo:                                    # deformação temporal não uniforme, duração total preservada
     amplitude: 0.12

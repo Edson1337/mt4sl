@@ -4,8 +4,9 @@ A perturbação preserva o sinal (mesmas configurações de mão e a mesma sequ�
 dentro da variação natural entre sinalizadores. Rotação da câmera e velocidade uniforme NÃO entram aqui, porque são
 as RMs 3 e 5: misturá-las com a identidade confundiria os resultados.
 
-Para modelos de pontos, escala global e deslocamento somem na normalização pelos ombros (ST-GCN). A novidade vem das
-proporções, da amplitude do movimento e do ritmo. Tudo vale para sinais isolados e para frases (sinalização contínua).
+Nada aqui pode coincidir com as RMs 1 a 5 (iluminação, ruído, rotação, taxa de quadros, velocidade): a luz do Blender é
+fixa, a taxa de quadros e a duração são as da semente, o ritmo é não uniforme e a amplitude gira ossos, não o quadro.
+Escala global e deslocamento (câmera) ficam zerados no config. A novidade vem das proporções, da amplitude e do ritmo. Tudo vale para sinais isolados e para frases (sinalização contínua).
 """
 from __future__ import annotations
 
