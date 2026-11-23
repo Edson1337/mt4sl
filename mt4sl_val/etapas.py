@@ -231,8 +231,8 @@ def etapa_varredura(cfg, man, pts, idents, emb, lim, sinal, entrada, fatores=(1,
     """
     metas = []
     for f in fatores:  # fator 1 reaproveita a estratégia de pontos já avaliada; os outros não repetem o controle
-        metas += etapa_pontos_perturbados(cfg, man, pts, idents if f == 1 else idents[1:],
-                                          nome='pontos' if f == 1 else f'pontos_x{f:g}')
+        ids_f = idents if f == 1 else [perturbacao.escalar_identidade(i, f) for i in idents[1:]]
+        metas += etapa_pontos_perturbados(cfg, man, pts, ids_f, nome='pontos' if f == 1 else f'pontos_x{f:g}')
     df = etapa_avaliacao(cfg, man, pts, emb, lim, sinal, entrada, metas, arquivo='varredura.csv')
     reais = pd.DataFrame([filtro.cinematica(pts[v]) for v in man.video_id if v in pts])
     faixa = reais.quantile([0.01, 0.99])
