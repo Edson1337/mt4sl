@@ -45,11 +45,15 @@ def decisao(res: pd.DataFrame, cfg) -> str:
                           'perturbação de pontos para os modelos de pose.')
     else:
         linhas.append('Ative um SUT de pixels (I3D) para aplicar a regra de decisão.')
+    for n, s in cfg['sut'].items():
+        if s.get('ativo') and s['entrada'] == 'pontos' and f'valida_{n}' in novas:
+            linhas.append(f'Para o modelo de pontos ({n}): ' + ', '.join(
+                f'{est} = {v:.0%}' for est, v in novas[f'valida_{n}'].items() if pd.notna(v)) + ' de sementes válidas.')
     try:
         ctrl = res.xs('controle', level='tipo')
         for est, r in ctrl.iterrows():
             linhas.append(f'Controle ({est}): C2 = {r["C2"]:.0%}' + ''.join(
-                f', C3 {n} = {r[f"C3_{n}"]:.0%}' for n in pix if f'C3_{n}' in r) +
+                f', C3 {n} = {r[f"C3_{n}"]:.0%}' for n in pix if f'C3_{n}' in r and pd.notna(r[f'C3_{n}'])) +
                 ' (queda aqui indica artefato do gerador, não da identidade).')
     except KeyError:
         pass

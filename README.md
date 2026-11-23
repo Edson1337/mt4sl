@@ -6,6 +6,9 @@ Ambiente para o **teste de viabilidade** previsto na proposta. Ele compara duas 
 |---|---|---|---|
 | **SynLibras com pose perturbada** | pontos do MediaPipe perturbados (proporções, espaço de sinalização, ritmo) e redesenhados pelo SynLibras com a aparência de uma foto | sim (foto de referência) | sim (pontos perturbados) |
 | **SMPL-X com Blender** | ajuste 3D com o DexAvatar, novos betas (forma do corpo) e ritmo, renderização no Blender | sim (pele, roupa, fundo, textura) | sim (proporções do corpo) |
+| **Pontos perturbados** (só modelos de pose) | os mesmos pontos perturbados do SynLibras vão direto ao ST-GCN (`--pontos`), sem vídeo, porque o modelo descarta a aparência | não | sim |
+
+A perturbação de pontos muda proporções, amplitude do movimento dos braços (giro em torno da direção média, ossos com o mesmo comprimento) e ritmo. Escala e deslocamento na imagem também entram, mas somem na normalização pelos ombros do ST-GCN. Tudo funciona com sinais isolados e com frases: o ritmo repete um ciclo a cada ~4 s, e, nas frases, a glosa do manifesto é a sequência de glosas (o C3 exige a frase inteira).
 
 As duas passam pelo mesmo **filtro de validade**:
 - **C1, novidade:** a distância ao vídeo de treino mais próximo é medida no espaço que o modelo consome (pontos centrados e escalados pelos ombros, como o ST-GCN normaliza; embeddings do V-JEPA 2 para o I3D). Ela precisa ser pelo menos tão grande quanto a dos sinalizadores retidos do ASL Citizen, que são o padrão-ouro.
@@ -74,7 +77,7 @@ Copie a URL com `?token=`. No Colab, abra `validacao_sementes.ipynb` (*Arquivo >
 
 - `amostra/manifesto.csv`: vídeos usados e o papel de cada um.
 - `limiares/limiares.json`: limiares de C1 e C2 e as distribuições que os definiram.
-- `geracao/<estrategia>/<semente>/<identidade>/video.mp4` e `meta.json`: o vídeo e, no meta, a identidade, o hash e os tempos.
+- `geracao/<estrategia>/<semente>/<identidade>/video.mp4` (ou `pontos.npz`, na estratégia de pontos) e `meta.json`: o vídeo e, no meta, a identidade, o hash e os tempos.
 - `avaliacao/resultados.csv`, `resumo.csv`, `sut_originais.csv` e `figuras/`.
 
 ## Limpeza ao fim do experimento (máquina compartilhada)

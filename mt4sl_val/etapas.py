@@ -9,7 +9,7 @@ import pandas as pd
 from tqdm.auto import tqdm
 
 from . import amostra, filtro, perturbacao, pontos, relatorio, smplx_pipeline, sut, synlibras
-from .util import ler_json, ler_video, salvar_json
+from .util import ler_json, ler_video, salvar_json, sha256
 
 
 # ------------------------------------------------------------------ amostra e pontos
@@ -83,6 +83,33 @@ def etapa_synlibras(cfg, man, pts, idents, limite_sementes=None):
             ap = None if ident['controle'] else aps[ident['aparencia']['indice']][1]
             m = synlibras.gerar(cfg, s.video_id, s.caminho, pts[s.video_id], ident, ap, pasta)
             m['aparencia_arquivo'] = None if ident['controle'] else aps[ident['aparencia']['indice']][0]
+            salvar_json(m, pasta / 'meta.json')
+            metas.append(m)
+    return metas
+
+
+def etapa_pontos_perturbados(cfg, man, pts, idents, limite_sementes=None):
+    """Estratégia para modelos de pontos: a perturbação vai direto ao SUT, sem gerar vídeo.
+
+    O modelo descarta a aparência (só vê o MediaPipe), então renderizar só acrescentaria o artefato do gerador.
+    O controle é a própria semente; ele mede a diferença entre o nosso MediaPipe e o do SUT.
+    """
+    sementes = man[man.papel == 'semente'].head(limite_sementes) if limite_sementes else man[man.papel == 'semente']
+    metas = []
+    for s in sementes.itertuples():
+        for ident in idents:
+            pasta = cfg.pasta('geracao', 'pontos', s.video_id, ident['id'])
+            if (pasta / 'meta.json').exists():
+                metas.append(ler_json(pasta / 'meta.json'))
+                continue
+            t0 = time.time()
+            novo = pontos.de_pixels(perturbacao.nova_identidade_pontos(pontos.para_pixels(pts[s.video_id]), ident))
+            arq = pasta / 'pontos.npz'
+            np.savez_compressed(arq, **novo)
+            dt = time.time() - t0
+            m = {'estrategia': 'pontos', 'semente': s.video_id, 'identidade': ident, 'video': None, 'pontos': str(arq),
+                 'sha256': sha256(arq), 'quadros': int(novo['pose'].shape[0]), 'tempos': {'perturbacao_s': dt},
+                 'tempo_total_s': dt}
             salvar_json(m, pasta / 'meta.json')
             metas.append(m)
     return metas
@@ -163,21 +190,26 @@ def etapa_smplx(cfg, man, pts, idents, limite_sementes=None):
 # ------------------------------------------------------------------ avaliação
 def etapa_avaliacao(cfg, man, pts, emb, lim, sinal, entrada, metas):
     fps = cfg['pontos']['fps_analise']
+    n_c1 = cfg['filtro'].get('quadros_c1', 32)
     glosa_de = dict(zip(man.video_id, man.glosa))
     cache_sut = cfg.pasta('sut_cache')
     linhas = []
     for m in tqdm(metas, desc='filtro C1-C3'):
         vid = f"{m['estrategia']}/{m['semente']}/{m['identidade']['id']}"
-        arq = cfg.pasta('pontos', 'gerados', m['estrategia'], m['semente']) / f"{m['identidade']['id']}.npz"
-        if not arq.exists():
-            pontos.extrair(m['video'], arq, complexidade=cfg['pontos']['complexidade_mediapipe'])
-        pg = pontos.carregar(arq)
         eg = None
-        if emb:
-            from . import vjepa
-            eg = vjepa.embedding(m['video'], cfg, cfg.pasta('embeddings'))
-        topk = sut.prever_todos(cfg, m['video'], cache_sut)
-        r = filtro.avaliar(vid, m['semente'], glosa_de[m['semente']], man, sinal, entrada, emb, lim, pg, eg, fps, topk)
+        if m.get('video') is None:  # estratégia de pontos: só os SUTs de pontos, sem MediaPipe nem V-JEPA
+            pg = pontos.carregar(m['pontos'])
+            topk = sut.prever_todos(cfg, m['pontos'], cache_sut, pontos=True)
+        else:
+            arq = cfg.pasta('pontos', 'gerados', m['estrategia'], m['semente']) / f"{m['identidade']['id']}.npz"
+            if not arq.exists():
+                pontos.extrair(m['video'], arq, complexidade=cfg['pontos']['complexidade_mediapipe'])
+            pg = pontos.carregar(arq)
+            if emb:
+                from . import vjepa
+                eg = vjepa.embedding(m['video'], cfg, cfg.pasta('embeddings'))
+            topk = sut.prever_todos(cfg, m['video'], cache_sut)
+        r = filtro.avaliar(vid, m['semente'], glosa_de[m['semente']], man, sinal, entrada, emb, lim, pg, eg, fps, topk, n_c1)
         r.update(estrategia=m['estrategia'], identidade=m['identidade']['id'], tempo_total_s=m['tempo_total_s'],
                  maos_detectadas=float(np.mean(np.isfinite(pg['lh'][:, 0, 0]) | np.isfinite(pg['rh'][:, 0, 0]))))
         linhas.append(r)

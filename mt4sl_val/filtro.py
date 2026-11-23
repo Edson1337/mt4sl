@@ -7,6 +7,10 @@
   pontos normalizados pelos ombros (como o ST-GCN) para modelos de pontos e embeddings do V-JEPA 2 para modelos de pixels. O limiar é um
   quantil da novidade dos sinalizadores retidos (padrão-ouro): a semente sintética precisa ser tão nova quanto eles.
 - C3 (reconhecimento) é o top-1 do SUT igual à glosa.
+
+Frases (sinalização contínua, ex.: CoSign): a "glosa" do manifesto é a sequência de glosas separadas por espaço e o
+SUT devolve sequências no top-k; o C3 exige a frase inteira certa. O trecho ativo vai do primeiro ao último sinal, e o
+C2 (DTW) compara a frase toda. Aumente `filtro.quadros_c1` para frases (~32 por sinal).
 """
 from __future__ import annotations
 
@@ -102,7 +106,7 @@ def calcular_limiares(man, pts, emb, cfg):
     refs = man[man.papel.isin(['semente', 'referencia_treino'])]
     ouro = man[man.papel == 'padrao_ouro']
     sinal = {v: atributos_sinal(pts[v], fps) for v in man.video_id if v in pts}
-    entrada = {v: entrada_pontos(pts[v]) for v in man.video_id if v in pts}
+    entrada = {v: entrada_pontos(pts[v], fq.get('quadros_c1', 32)) for v in man.video_id if v in pts}
 
     natural, nov_pontos_ouro, nov_lat_ouro, nov_pontos_vistos = [], [], [], []
     for g, rg in refs.groupby('glosa'):
@@ -135,11 +139,11 @@ def calcular_limiares(man, pts, emb, cfg):
 
 
 # ------------------------------------------------------------------ avaliação de um vídeo gerado
-def avaliar(gerado, semente, glosa, man, sinal, entrada, emb, lim, pts_gerado, emb_gerado, fps, topk=None):
+def avaliar(gerado, semente, glosa, man, sinal, entrada, emb, lim, pts_gerado, emb_gerado, fps, topk=None, n_c1=32):
     """Métricas e critérios de um vídeo gerado. topk: {sut: [(glosa, score), ...]}."""
     refs = man[man.papel.isin(['semente', 'referencia_treino'])]
     s_g = atributos_sinal(pts_gerado, fps)
-    e_g = entrada_pontos(pts_gerado)
+    e_g = entrada_pontos(pts_gerado, n_c1)
     mesma = refs[refs.glosa == glosa]
     r = {'video': gerado, 'semente': semente, 'glosa': glosa}
     r['d_preservacao'] = dtw(s_g, sinal[semente], P.PESOS)
@@ -181,5 +185,8 @@ def validade_por_sut(df, cfg):
                 c1 = df['C1_latente']
         else:
             c1 = df['C1_pontos']
-        df[f'valida_{nome}'] = c1 & df['C2'] & df[f'C3_{nome}']
+        c3 = df[f'C3_{nome}']  # NaN onde o SUT não se aplica (ex.: I3D na estratégia de pontos)
+        df[f'C3_{nome}'] = c3.astype(float)
+        df[f'{nome}_no_top3'] = df[f'{nome}_no_top3'].astype(float)
+        df[f'valida_{nome}'] = (c1 & df['C2'] & c3.fillna(False).astype(bool)).astype(float).where(c3.notna())
     return df

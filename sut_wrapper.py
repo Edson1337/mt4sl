@@ -3,6 +3,7 @@
 Contrato com o ambiente de validação (mt4sl_val/sut.py):
   python sut_wrapper.py --modelo i3d --video v.mp4 --saida r.json --topk 3 --codigo <repo> --pesos <arquivo.pt> --treino <train.csv>
   -> grava {"topk": [["GLOSA", score], ...]}
+  ST-GCN aceita --pontos p.npz (formato de mt4sl_val/pontos.py) no lugar de --video: é a estratégia de pontos.
 
 O pré-processamento reproduz o teste dos autores (I3D/aslcitizen_testing.py e ST-GCN/stgcn_testing.py), reaproveitando
 as funções do repositório deles sempre que possível. Duas diferenças, ambas registradas no README:
@@ -79,12 +80,19 @@ def pontos_stgcn(video):
     return feat
 
 
-def entrada_stgcn(codigo, video):
+def pontos_npz(caminho):
+    """Pontos do MT4SL (normalizados, NaN quando ausentes) no layout de pose.py: pose, mão direita, mão esquerda, rosto."""
+    z = np.load(caminho)
+    feat = np.concatenate([z['pose'][..., :2], z['rh'][..., :2], z['lh'][..., :2], z['face'][:, :468, :2]], axis=1)
+    return np.nan_to_num(feat.astype(np.float64))
+
+
+def entrada_stgcn(codigo, video=None, pontos=None):
     """Igual ao ASLCitizen.__getitem__ de ST-GCN/asl_citizen_dataset_pose.py (inclusive a média sobre os quadros de padding)."""
     sys.path.insert(0, f'{codigo}/ST-GCN')
     import torch
     from asl_citizen_dataset_pose import downsample
-    d = pontos_stgcn(video)
+    d = pontos_stgcn(video) if pontos is None else pontos_npz(pontos)
     T = d.shape[0]
     if T > 128:
         d = downsample(d, 128)
@@ -121,20 +129,24 @@ def logits_stgcn(codigo, pesos, x, dev):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--modelo', required=True, choices=['i3d', 'stgcn'])
-    p.add_argument('--video', required=True)
+    fonte = p.add_mutually_exclusive_group(required=True)
+    fonte.add_argument('--video')
+    fonte.add_argument('--pontos', help='.npz de mt4sl_val/pontos.py (só ST-GCN)')
     p.add_argument('--saida', required=True)
     p.add_argument('--topk', type=int, default=3)
     p.add_argument('--codigo', required=True, help='clone de microsoft/ASL-citizen-code')
     p.add_argument('--pesos', required=True, help='arquivo .pt dos pesos oficiais')
     p.add_argument('--treino', required=True, help='splits/train.csv do ASL Citizen (define o índice das classes)')
     a = p.parse_args()
+    if a.modelo == 'i3d' and a.pontos:
+        p.error('o I3D consome pixels; use --video')
     import torch
     glosas = glosas_treino(a.treino)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     if a.modelo == 'i3d':
         logits = logits_i3d(a.codigo, a.pesos, entrada_i3d(a.codigo, a.video), dev)
     else:
-        logits = logits_stgcn(a.codigo, a.pesos, entrada_stgcn(a.codigo, a.video), dev)
+        logits = logits_stgcn(a.codigo, a.pesos, entrada_stgcn(a.codigo, a.video, a.pontos), dev)
     prob = torch.softmax(logits.float(), dim=0).cpu().numpy()
     top = np.argsort(-prob)[:a.topk]
     with open(a.saida, 'w', encoding='utf-8') as f:

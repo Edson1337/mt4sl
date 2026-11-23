@@ -69,6 +69,17 @@ def para_pixels(d):
     return out
 
 
+def de_pixels(p):
+    """Inverso de para_pixels: volta às coordenadas normalizadas do MediaPipe (formato salvo em .npz)."""
+    e = np.array([p['w'], p['h'], p['w']], np.float32)
+    out = {k: v for k, v in p.items() if k != '_pixels'}
+    out['pose'] = p['pose'].copy()
+    out['pose'][..., :3] /= e
+    for k in ('lh', 'rh', 'face'):
+        out[k] = p[k] / e
+    return out
+
+
 # ------------------------------------------------------------------ atributos para DTW
 def _angulo(a, b, c):
     v1, v2 = a - b, c - b
