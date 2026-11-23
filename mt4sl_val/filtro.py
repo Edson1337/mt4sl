@@ -4,7 +4,7 @@
   proporções do corpo nem da posição na imagem (movimento relativo e forma das mãos). O limiar é um quantil
   da variação natural entre sinalizadores diferentes fazendo o mesmo sinal no treino.
 - C1 (novidade) mede a distância ao vídeo de treino mais próximo da mesma glosa no espaço que o SUT consome:
-  coordenadas brutas para modelos de pontos e embeddings do V-JEPA 2 para modelos de pixels. O limiar é um
+  pontos normalizados pelos ombros (como o ST-GCN) para modelos de pontos e embeddings do V-JEPA 2 para modelos de pixels. O limiar é um
   quantil da novidade dos sinalizadores retidos (padrão-ouro): a semente sintética precisa ser tão nova quanto eles.
 - C3 (reconhecimento) é o top-1 do SUT igual à glosa.
 """
@@ -62,11 +62,18 @@ def atributos_sinal(d, fps):
 
 
 def entrada_pontos(d, n=32):
-    """Coordenadas brutas normalizadas pela imagem (o que um modelo de pontos consome), reamostradas para n quadros."""
+    """Pontos no espaço do ST-GCN do ASL Citizen, reamostrados para n quadros do trecho ativo.
+
+    Como em ST-GCN/asl_citizen_dataset_pose.py: coordenadas normalizadas pela imagem, centradas no ponto médio dos
+    ombros e divididas pela largura dos ombros (médias do vídeo). Posição e tamanho na imagem não contam como novidade.
+    """
     ini, fim = P.segmento_ativo(d)
     sel = np.concatenate([d['pose'][:, [P.NARIZ, 11, 12, 13, 14, 15, 16], :2], d['lh'][..., :2], d['rh'][..., :2]], axis=1)
     if d.get('_pixels'):
         sel = sel / np.array([d['w'], d['h']], np.float32)
+    centro = np.nanmean((sel[:, 1] + sel[:, 2]) / 2, axis=0)
+    larg = np.nanmean(np.linalg.norm(sel[:, 1] - sel[:, 2], axis=1))
+    sel = (sel - centro) / larg
     sel = sel[ini:fim + 1]
     idx = np.linspace(0, len(sel) - 1, n)
     from .perturbacao import reamostrar

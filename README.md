@@ -8,7 +8,7 @@ Ambiente para o **teste de viabilidade** previsto na proposta. Ele compara duas 
 | **SMPL-X com Blender** | ajuste 3D com o DexAvatar, novos betas (forma do corpo) e ritmo, renderização no Blender | sim (pele, roupa, fundo, textura) | sim (proporções do corpo) |
 
 As duas passam pelo mesmo **filtro de validade**:
-- **C1, novidade:** a distância ao vídeo de treino mais próximo é medida no espaço que o modelo consome (coordenadas brutas para o ST-GCN; embeddings do V-JEPA 2 para o I3D). Ela precisa ser pelo menos tão grande quanto a dos sinalizadores retidos do ASL Citizen, que são o padrão-ouro.
+- **C1, novidade:** a distância ao vídeo de treino mais próximo é medida no espaço que o modelo consome (pontos centrados e escalados pelos ombros, como o ST-GCN normaliza; embeddings do V-JEPA 2 para o I3D). Ela precisa ser pelo menos tão grande quanto a dos sinalizadores retidos do ASL Citizen, que são o padrão-ouro.
 - **C2, preservação:** a distância DTW entre a semente gerada e a original, sobre o movimento relativo ao corpo e a forma das mãos, não pode passar da variação natural entre sinalizadores diferentes fazendo o mesmo sinal no treino.
 - **C3, reconhecimento:** o top-1 do modelo sob teste é a glosa correta.
 
