@@ -103,7 +103,7 @@ the feedback loop (retry, fallback to the manual adapter, ablation without feedb
 
 ## Agent (A1-A2)
 
-`mt4sl_agent.loop.run_agent(analyst, programmer, validate, sut_repo, output)` runs the analyst (read-only tools) and
+`mt4sl_agent.loop.run_agent(analyst, programmer, validate, sut_repo, output)` is a LangGraph graph. It runs the analyst (read-only tools) and
 the programmer (writes only `adapter.py` in `output`), validates the adapter and retries up to 3 times with the
 failed check as feedback; on the third failure it returns a diagnosis and the process uses the manual adapter. The
 roles are plain callables, so the LLM is plugged in later (pilot) and the tests use scripted ones. Agents never read

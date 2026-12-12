@@ -12,7 +12,7 @@ fi
 # same versions as the workstation; torch 2.4.1+cu121 does not run on Blackwell GPUs (G4)
 pip install -q torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu121
 pip install -q "numpy<2" "protobuf>=4.25.3,<5" mediapipe==0.10.14 "pandas==2.2.3" "matplotlib<3.10" \
-  "opencv-python<4.12" "opencv-contrib-python<4.12" scipy pyyaml tqdm numba pydantic "transformers>=4.53,<5" accelerate
+  "opencv-python<4.12" "opencv-contrib-python<4.12" scipy pyyaml tqdm numba pydantic langgraph "transformers>=4.53,<5" accelerate
 
 mkdir -p "$HOME/tools" "$HOME/data" /content/drive/MyDrive/mt4sl/data/ASL_Citizen
 # data lives in Drive; ~/data/ASL_Citizen points there, so the config.yaml paths work unchanged
