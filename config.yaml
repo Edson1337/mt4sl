@@ -4,6 +4,7 @@
 pastas:
   trabalho: ~/mt4sl_val_trabalho            # onde ficam pontos, vídeos gerados e resultados
   asl_citizen: ~/dados/ASL_Citizen          # AJUSTE: raiz do ASL Citizen (contém videos/ e splits/)
+  asl_citizen_zip: ~/dados/ASL_Citizen.zip  # opcional: se existir, partições e vídeos da amostra são extraídos dele
   aparencias: ~/dados/aparencias            # AJUSTE: fotos (meio corpo, de frente) de pessoas que NÃO estão no ASL Citizen
   fundos: ~/dados/fundos                    # opcional: imagens de fundo para o SMPL-X (vazio = cor sólida)
 

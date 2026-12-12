@@ -16,6 +16,8 @@ pip install -q "numpy<2" "protobuf>=4.25.3,<5" mediapipe==0.10.14 "pandas==2.2.3
   "opencv-python<4.12" "opencv-contrib-python<4.12" scipy pyyaml tqdm numba gdown \
   "transformers>=4.53,<5" accelerate
 
-mkdir -p "$HOME/ferramentas" "$HOME/dados"
+mkdir -p "$HOME/ferramentas" "$HOME/dados" /content/drive/MyDrive/mt4sl/dados/ASL_Citizen
+# os dados ficam no Drive; ~/dados/ASL_Citizen aponta para lá, então os caminhos do config.yaml valem sem mudança
+ln -sfn /content/drive/MyDrive/mt4sl/dados/ASL_Citizen "$HOME/dados/ASL_Citizen"
 bash "$(dirname "$0")/06_suts.sh"
 python -c "import mediapipe, torch; print('ok: mediapipe', mediapipe.__version__, '| torch', torch.__version__, '| CUDA', torch.cuda.is_available())"

@@ -14,5 +14,5 @@ def test_perfil_colab():
     assert col['sut']['stgcn']['comando_pontos'] == base['sut']['stgcn']['comando_pontos']  # mesclado, não trocado
     assert col['filtro']['vjepa']['gpu'] == 0 and col['filtro']['vjepa']['modelo'] == base['filtro']['vjepa']['modelo']
     assert col['filtro']['quantil_novidade'] == base['filtro']['quantil_novidade']
-    assert not col['smplx']['ativo'] and not col['colab']['asl_citizen_autorizado']
+    assert not col['smplx']['ativo'] and col['colab']['asl_citizen_autorizado'] is True
     assert col['pastas']['trabalho'] != base['pastas']['trabalho']  # workstation e Colab podem rodar juntos

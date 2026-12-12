@@ -72,13 +72,28 @@ O mesmo notebook roda numa VM hospedada do Colab, com o perfil `colab`. O `confi
 - As pastas de trabalho são separadas, então dá para rodar um notebook em cada lugar ao mesmo tempo, **em seções diferentes**.
 - Os resultados de cada lugar ficam na sua própria pasta de trabalho. Junte os CSVs no fim.
 
-**Antes de usar com o ASL Citizen**, decida com o orientador se os vídeos podem ir para uma VM do Google.
-- A licença da Microsoft Research não fala em nuvem, mas exige "strict confidence" e proíbe repassar os dados pessoais a terceiros.
-- Enquanto `colab.asl_citizen_autorizado` for `false`, a etapa de amostra recusa rodar no perfil `colab`. Sem essa autorização, use o Colab para o que não envolve esses vídeos: o piloto do agente com LLM local e modelos com outros dados.
-- Se a decisão for sim:
-  - registre-a em `resultados_locais/decisoes_para_dissertacao.md`;
-  - deixe os vídeos numa pasta do Drive que não esteja compartilhada;
-  - apague essa pasta ao fim da pesquisa, junto com a cópia da workstation.
+**Dados no Drive (decisão de 12/12/2026).** O ASL Citizen e os resultados moram em `MyDrive/mt4sl/`, numa pasta privada, que não pode ser compartilhada. A workstation só guarda o que está usando no momento.
+- A licença da Microsoft Research não fala em nuvem, mas exige "strict confidence" e proíbe repassar os dados pessoais a terceiros. Por isso a pasta não é compartilhada com ninguém, nem com os bolsistas.
+- A decisão está registrada em `resultados_locais/decisoes_para_dissertacao.md`.
+- Se `colab.asl_citizen_autorizado` voltar a `false`, a etapa de amostra deixa de rodar no Colab.
+
+```
+MyDrive/mt4sl/
+├── dados/ASL_Citizen.zip        # 43 GB, baixado uma vez
+├── dados/ASL_Citizen/           # partições e vídeos da amostra (~100 MB), extraídos do zip pela seção 1
+├── trabalho_colab/              # pasta de trabalho do perfil colab
+└── trabalho_workstation/        # cópia da pasta de trabalho da workstation (setup/drive.sh enviar)
+```
+
+**O zip, uma vez:** numa célula do Colab, com o Drive montado, use o link direto da página de download do ASL Citizen:
+`!wget -c -O /content/drive/MyDrive/mt4sl/dados/ASL_Citizen.zip "<link direto>"`.
+Depois disso, a seção 1 do notebook extrai do zip só as partições e os vídeos do manifesto.
+
+**Workstation com os dados no Drive:**
+- Uma vez: `sudo apt-get install -y rclone` e `rclone config`, criando o remoto `gdrive` do tipo `drive`.
+- Antes de rodar: `bash setup/drive.sh baixar` traz as partições e os vídeos da amostra, sem o zip.
+- No fim do turno: `bash setup/drive.sh enviar` manda a pasta de trabalho para o Drive.
+- A amostra precisa ter sido extraída antes no Colab (seção 1).
 
 **Uma vez:**
 1. Crie no GitHub um token só de leitura para este repositório.
@@ -116,9 +131,11 @@ O mesmo notebook roda numa VM hospedada do Colab, com o perfil `colab`. O `confi
 
 ## Limpeza ao fim do experimento (máquina compartilhada)
 
-Só a amostra do manifesto é extraída do ASL Citizen (cerca de 100 MB). O zip de 43 GB fica em `~/dados/ASL_Citizen.zip` enquanto o experimento durar, para reextrair vídeos se o bloco `amostra:` do `config.yaml` mudar. Ao terminar:
+Só a amostra do manifesto é extraída do ASL Citizen (cerca de 100 MB). O zip de 43 GB fica no Drive (`MyDrive/mt4sl/dados/ASL_Citizen.zip`) enquanto o experimento durar, para reextrair vídeos se o bloco `amostra:` do `config.yaml` mudar. Ao terminar:
 
-1. No WSL: `rm ~/dados/ASL_Citizen.zip`. A licença do ASL Citizen também exige apagar os dados e as cópias ao fim da pesquisa, incluindo `~/dados/ASL_Citizen` e os vídeos gerados em `pastas.trabalho`.
+1. A licença do ASL Citizen exige apagar os dados **e as cópias** ao fim da pesquisa:
+   - **no Drive:** `MyDrive/mt4sl/dados/` inteira e os pontos (`.npz`) das pastas `trabalho_*`. Esvazie também a lixeira do Drive, porque os arquivos apagados ficam lá por 30 dias;
+   - **no WSL:** `~/dados/ASL_Citizen` (e o zip, se houver um ali) e os vídeos gerados em `pastas.trabalho`.
 2. O disco virtual do WSL não diminui sozinho. Feche o WSL e, no **PowerShell como administrador**, rode:
    ```powershell
    wsl --shutdown

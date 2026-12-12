@@ -57,3 +57,37 @@ def montar_amostra(cfg) -> pd.DataFrame:
 
 def resumo(df: pd.DataFrame) -> pd.DataFrame:
     return df.pivot_table(index='glosa', columns='papel', values='video_id', aggfunc='count', fill_value=0)
+
+
+def extrair_do_zip(cfg, zip_path, man: pd.DataFrame | None = None) -> int:
+    """Extrai do zip do ASL Citizen só o necessário: as partições (sem `man`) ou os vídeos do manifesto que faltam.
+
+    Os membros são achados pelo fim do caminho, então funciona com ou sem pasta-raiz dentro do zip.
+    Devolve quantos arquivos foram extraídos.
+    """
+    import shutil
+    import zipfile
+    raiz, a = Path(cfg['pastas']['asl_citizen']), cfg['asl_citizen']
+    if man is None:
+        alvos = {str(Path(rel)): raiz / rel for rel in a['splits'].values() if not (raiz / rel).exists()}
+    else:
+        falta = man[~man.caminho.map(lambda c: Path(c).exists())]
+        alvos = {str(Path(a['videos']) / Path(c).name): Path(c) for c in falta.caminho}
+    if not alvos:
+        return 0
+    n = 0
+    with zipfile.ZipFile(zip_path) as z:
+        for m in z.namelist():
+            chave = next((k for k in alvos if m == k or m.endswith('/' + k)), None)
+            if chave is None:
+                continue
+            destino = alvos.pop(chave)
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(m) as src, open(destino, 'wb') as dst:
+                shutil.copyfileobj(src, dst)
+            n += 1
+            if not alvos:
+                break
+    if alvos:
+        print(f'Aviso: {len(alvos)} arquivos não estão no zip, por exemplo {next(iter(alvos))}')
+    return n
