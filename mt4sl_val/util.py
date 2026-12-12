@@ -156,3 +156,16 @@ def read_video(path, max_frames=None):
             break
     cap.release()
     return frames, float(fps)
+
+
+def write_video(frames, path, fps):
+    """Write RGB uint8 frames as H.264 MP4 (yuv420p, near-lossless CRF 17) with ffmpeg."""
+    import numpy as np
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    h, w = frames[0].shape[:2]
+    cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}',
+           '-r', f'{fps:.4f}', '-i', '-', '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-crf', '17',
+           '-pix_fmt', 'yuv420p', str(path)]
+    subprocess.run(cmd, input=np.ascontiguousarray(np.stack(frames)).tobytes(), check=True)
+    return path

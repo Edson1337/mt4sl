@@ -125,7 +125,7 @@ def test_pixel_sut_needs_no_keypoint_path(tmp_path, samples):
 
 
 # ------------------------------------------------------------------ loop with a scripted LLM
-def _run(tmp_path, samples, programmer_codes, gap=None, feedback=True, ask_human=None, seen=None):
+def _run(tmp_path, samples, programmer_codes, gap=None, feedback=True, ask_human=None, seen=None, **kw):
     repo = tmp_path / 'sut'
     repo.mkdir(exist_ok=True)
     (repo / 'model.py').write_text('# SUT\n')
@@ -141,7 +141,7 @@ def _run(tmp_path, samples, programmer_codes, gap=None, feedback=True, ask_human
         tools.write_file(ADAPTER_NAME, next(codes))
 
     return run_agent(analyst, programmer, lambda a, s: validate_adapter(a, s, samples), repo, tmp_path / 'out',
-                     feedback=feedback, ask_human=ask_human, log=tmp_path / 'log.jsonl')
+                     feedback=feedback, ask_human=ask_human, log=tmp_path / 'log.jsonl', **kw)
 
 
 def test_loop_good_first_attempt(tmp_path, samples):
@@ -173,3 +173,13 @@ def test_ablation_without_feedback(tmp_path, samples):
     seen = []
     r = _run(tmp_path, samples, [MUTANTS['not_softmax'][0]] * 3, feedback=False, seen=seen)
     assert seen == [None, None, None] and r['ablation'] == 'without_feedback' and not r['approved']
+
+
+def test_pipeline_node_gets_generated_or_manual_adapter(tmp_path, samples):
+    got = []
+    pipe = lambda spec, adapter: got.append(str(adapter)) or 'report'  # noqa: E731
+    r = _run(tmp_path, samples, [GOOD], pipeline=pipe, manual_adapter='manual.py')
+    assert r['report'] == 'report' and got[-1].endswith('out/adapter.py')
+    r = _run(tmp_path, samples, [MUTANTS['crashes'][0]] * 3, pipeline=pipe, manual_adapter='manual.py')
+    assert r['adapter_source'] == 'manual' and got[-1] == 'manual.py'
+    assert _run(tmp_path, samples, [MUTANTS['crashes'][0]] * 3, pipeline=pipe)['report'] is None

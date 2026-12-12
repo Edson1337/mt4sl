@@ -25,7 +25,7 @@ seed_validation.ipynb     # notebook (Colab on a local runtime or on a hosted VM
 config.yaml               # paths and parameters; config.colab.yaml overlays it on Colab
 sut_wrapper.py            # official ASL Citizen I3D and ST-GCN (systems under test)
 mt4sl_val/                # sample, keypoints, perturbation, validity, sut, vjepa, stages, report, checks,
-                          # mrs (metamorphic relations MR0-MR5) and oracle (N1)
+                          # mrs (metamorphic relations MR0-MR5), oracle (N1) and pipeline (A3-A8 for one SUT)
 mt4sl_agent/              # SUT adaptation agent: contracts, constrained tools, validate_adapter, A1-A2 loop, prompts
 setup/                    # installation (WSL: 01, 02, 03; Colab: colab.sh; Drive sync: drive.sh)
 tests/                    # pytest, no GPU needed
@@ -105,8 +105,14 @@ the feedback loop (retry, fallback to the manual adapter, ablation without feedb
 
 `mt4sl_agent.loop.run_agent(analyst, programmer, validate, sut_repo, output)` is a LangGraph graph. It runs the analyst (read-only tools) and
 the programmer (writes only `adapter.py` in `output`), validates the adapter and retries up to 3 times with the
-failed check as feedback; on the third failure it returns a diagnosis and the process uses the manual adapter. The
-roles are plain callables, so the LLM is plugged in later (pilot) and the tests use scripted ones. Agents never read
+failed check as feedback; on the third failure it returns a diagnosis and the process uses the manual adapter. With
+`pipeline=` (e.g. `mt4sl_val.pipeline.run_pipeline` bound to a config) the graph's last node runs the whole test
+harness (A3-A8) with the approved adapter, or with `manual_adapter` after the third failure. The roles are plain
+callables, so the LLM is plugged in later (pilot) and the tests use scripted ones.
+
+`mt4sl_val.pipeline.run_pipeline(spec, adapter, cfg)` also runs alone (no LLM). It writes `seeds.csv` (with the
+rejection reason), `verdicts.csv` (seed x MR x level, verdict kept/weak/strong) and `mr_summary.csv` (violation
+rates; an MR is effective only above the MR0 noise) under `evaluation/<sut>/`. Agents never read
 media or data: the tools refuse them, and every call goes to a JSONL log.
 
 ## Cleanup at the end of the research

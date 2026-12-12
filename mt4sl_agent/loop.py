@@ -4,7 +4,9 @@ The roles are callables, so the same loop runs with a real LLM or with a scripte
   analyst(tools) -> dict (an InterfaceSpec)
   programmer(tools, spec, feedback) -> None (writes ADAPTER_NAME through tools.write_file)
 feedback is the previous validation result, or None on the first attempt and in the no-feedback ablation.
-LangGraph graph: analyst -> programmer -> validate -> (programmer again | END). No checkpointer: the loop takes
+LangGraph graph: analyst -> programmer -> validate -> (programmer again | pipeline | END). The optional last node
+runs the deterministic test harness (A3-A8) with the approved adapter, or the manual one after the third failure, so
+the graph executes the whole MT4SL process while the LLM only decides in A1-A2. No checkpointer: the loop takes
 minutes and restarts from scratch; human questions and approval are callbacks inside the analyst node.
 """
 from __future__ import annotations
@@ -34,11 +36,14 @@ class State(TypedDict, total=False):
     spec: Any
     result: Any
     attempt: int
+    report: Any
 
 
 def run_agent(analyst, programmer, validate, sut_repo, output, blocked_roots=(), max_attempts=3, feedback=True,
-              ask_human=None, approve_spec=None, log=None):
+              ask_human=None, approve_spec=None, log=None, pipeline=None, manual_adapter=None):
     """validate(adapter_path, spec) -> validate_adapter result. ask_human(questions) -> {field: answer} or None.
+    pipeline(spec, adapter_path) -> report (e.g. mt4sl_val.pipeline.run_pipeline bound to a config); it gets the
+    generated adapter when approved, otherwise manual_adapter (skipped if there is none).
 
     Returns the record for agent_results.csv plus 'spec', 'adapter' (path or None) and 'diagnosis' on failure.
     """
@@ -78,8 +83,14 @@ def run_agent(analyst, programmer, validate, sut_repo, output, blocked_roots=(),
         rec['failed_check'].append(result['check'])
         return {'result': result}
 
+    def pipeline_node(state):
+        chosen = adapter if state['result']['ok'] else manual_adapter
+        return {'report': pipeline(state['spec'], chosen) if chosen else None}
+
     def retry(state):
-        return END if state['result']['ok'] or state['attempt'] >= max_attempts else 'programmer'
+        if not state['result']['ok'] and state['attempt'] < max_attempts:
+            return 'programmer'
+        return 'pipeline' if pipeline else END
 
     g = StateGraph(State)
     g.add_node('analyst', analyst_node)
@@ -88,13 +99,15 @@ def run_agent(analyst, programmer, validate, sut_repo, output, blocked_roots=(),
     g.add_edge(START, 'analyst')
     g.add_edge('analyst', 'programmer')
     g.add_edge('programmer', 'validate')
-    g.add_conditional_edges('validate', retry, ['programmer', END])
+    g.add_node('pipeline', pipeline_node)
+    g.add_conditional_edges('validate', retry, ['programmer', 'pipeline', END])
+    g.add_edge('pipeline', END)
     final = g.compile().invoke({})
 
     result, spec = final['result'], final['spec']
     rec.update(attempts=final['attempt'], approved=result['ok'], adapter_source='generated' if result['ok'] else 'manual',
                repeatable=result.get('repeatable'), refused_accesses=ro.refused + rw.refused, spec=spec,
-               adapter=str(adapter) if result['ok'] else None)
+               adapter=str(adapter) if result['ok'] else None, report=final.get('report'))
     if not result['ok']:  # intervention 3: diagnosis, and the process continues with the manual adapter
         rec['human_interventions'].append('fallback_manual')
         rec['diagnosis'] = {'spec': spec.model_dump(), 'last_check': result['check'], 'last_error': result['detail']}
