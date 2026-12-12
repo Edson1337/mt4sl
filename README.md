@@ -24,7 +24,9 @@ negative results; see [`legacy/`](legacy/README.md).
 seed_validation.ipynb     # notebook (Colab on a local runtime or on a hosted VM)
 config.yaml               # paths and parameters; config.colab.yaml overlays it on Colab
 sut_wrapper.py            # official ASL Citizen I3D and ST-GCN (systems under test)
-mt4sl_val/                # sample, keypoints, perturbation, validity, sut, vjepa, stages, report, checks
+mt4sl_val/                # sample, keypoints, perturbation, validity, sut, vjepa, stages, report, checks,
+                          # mrs (metamorphic relations MR0-MR5) and oracle (N1)
+mt4sl_agent/              # SUT adaptation agent: contracts, constrained tools, validate_adapter, A1-A2 loop, prompts
 setup/                    # installation (WSL: 01, 02, 03; Colab: colab.sh; Drive sync: drive.sh)
 tests/                    # pytest, no GPU needed
 legacy/                   # frozen video generators (negative results)
@@ -94,8 +96,18 @@ page:
 pytest -q tests
 ```
 
-The tests check the profile overlay, extraction from the zip, and that the 2x config reproduces the calibrated
-identities.
+The tests check the profile overlay, extraction from the zip, that the 2x config reproduces the calibrated
+identities, the MR properties (neutral levels are the identity, determinism, missing hands stay missing), and the
+agent harness with a fake SUT and a scripted LLM: tool constraints, `validate_adapter` against adapter mutants, and
+the feedback loop (retry, fallback to the manual adapter, ablation without feedback).
+
+## Agent (A1-A2)
+
+`mt4sl_agent.loop.run_agent(analyst, programmer, validate, sut_repo, output)` runs the analyst (read-only tools) and
+the programmer (writes only `adapter.py` in `output`), validates the adapter and retries up to 3 times with the
+failed check as feedback; on the third failure it returns a diagnosis and the process uses the manual adapter. The
+roles are plain callables, so the LLM is plugged in later (pilot) and the tests use scripted ones. Agents never read
+media or data: the tools refuse them, and every call goes to a JSONL log.
 
 ## Cleanup at the end of the research
 
