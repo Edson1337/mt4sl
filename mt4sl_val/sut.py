@@ -1,38 +1,38 @@
-"""Execução dos modelos sob teste (I3D, ST-GCN) por comando externo, com cache por hash do vídeo.
+"""Running the systems under test by external command, with a cache keyed by the input hash.
 
-Contrato do comando (ver sut_wrapper.py): recebe {video} e {saida}; grava em {saida} um JSON
-{"topk": [["GLOSA", score], ...]} com as glosas escritas como nos CSVs do ASL Citizen.
-Modelos de pontos podem ter também `comando_pontos`, que recebe {pontos} (.npz de mt4sl_val/pontos.py) no lugar do
-vídeo; é o que a estratégia de pontos usa. Para frases, cada item do top-k é a sequência de glosas separadas por espaço.
+Command contract (see sut_wrapper.py): receives {video} and {output}; writes to {output} a JSON
+{"topk": [["GLOSS", score], ...]} with glosses spelled as in the ASL Citizen CSVs.
+Keypoint models may also have `command_keypoints`, which receives {keypoints} (.npz from mt4sl_val/keypoints.py)
+instead of the video; the keypoint strategy uses it. For sentences, each top-k item is the space-separated gloss sequence.
 """
 from __future__ import annotations
 
 import shlex
 from pathlib import Path
 
-from .util import ler_json, rodar_no_ambiente, sha256
+from .util import read_json, run_in_env, sha256
 
 
-def prever(cfg, nome, video, pasta_cache, pontos=False):
-    s = cfg['sut'][nome]
-    h = sha256(video)[:16]
-    saida = Path(pasta_cache) / nome / f'{h}.json'
-    if not saida.exists():
-        saida.parent.mkdir(parents=True, exist_ok=True)
-        cmd = s['comando_pontos' if pontos else 'comando'].format(video=shlex.quote(str(video)), pontos=shlex.quote(str(video)), saida=shlex.quote(str(saida)))
-        for tentativa in range(3):  # o I3D cai com SIGSEGV em ~1 de 10 execuções no WSL, sem relação com o vídeo
+def predict(cfg, name, video, cache_dir, keypoints=False):
+    s = cfg['sut'][name]
+    output = Path(cache_dir) / name / f'{sha256(video)[:16]}.json'
+    if not output.exists():
+        output.parent.mkdir(parents=True, exist_ok=True)
+        q = shlex.quote(str(video))
+        cmd = s['command_keypoints' if keypoints else 'command'].format(video=q, keypoints=q, output=shlex.quote(str(output)))
+        for attempt in range(3):  # the I3D crashes with SIGSEGV in ~1 of 10 runs on WSL, unrelated to the video
             try:
-                rodar_no_ambiente(s.get('ambiente_conda'), cmd, log=str(saida) + '.log', gpu=s.get('gpu'))
+                run_in_env(s.get('conda_env'), cmd, log=str(output) + '.log', gpu=s.get('gpu'))
                 break
             except RuntimeError:
-                if tentativa == 2:
+                if attempt == 2:
                     raise
-    return [tuple(x) for x in ler_json(saida)['topk']]
+    return [tuple(x) for x in read_json(output)['topk']]
 
 
-def ativos(cfg, pontos=False):
-    return [n for n, s in cfg['sut'].items() if s.get('ativo') and (not pontos or s.get('comando_pontos'))]
+def enabled(cfg, keypoints=False):
+    return [n for n, s in cfg['sut'].items() if s.get('enabled') and (not keypoints or s.get('command_keypoints'))]
 
 
-def prever_todos(cfg, video, pasta_cache, pontos=False):
-    return {n: prever(cfg, n, video, pasta_cache, pontos) for n in ativos(cfg, pontos)}
+def predict_all(cfg, video, cache_dir, keypoints=False):
+    return {n: predict(cfg, n, video, cache_dir, keypoints) for n in enabled(cfg, keypoints)}

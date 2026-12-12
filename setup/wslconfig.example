@@ -1,0 +1,5 @@
+# Copy to C:\Users\<your_user>\.wslconfig (on Windows) and run "wsl --shutdown" in PowerShell.
+# By default WSL gets only half of the RAM (12 GB on a 24 GB machine).
+[wsl2]
+memory=20GB
+swap=32GB

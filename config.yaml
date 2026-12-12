@@ -1,107 +1,76 @@
-# Configuração do ambiente de validação das estratégias de geração de sementes (MT4SL)
-# Todos os caminhos são do WSL (Linux). Ajuste os marcados com "AJUSTE".
+# Configuration of the MT4SL seed validation environment. Paths are WSL (Linux) paths; adjust the ones marked ADJUST.
+# Profiles: config.<profile>.yaml is overlaid on this file when MT4SL_PROFILE=<profile> (e.g. colab).
 
-pastas:
-  trabalho: ~/mt4sl_val_trabalho            # onde ficam pontos, vídeos gerados e resultados
-  asl_citizen: ~/dados/ASL_Citizen          # AJUSTE: raiz do ASL Citizen (contém videos/ e splits/)
-  asl_citizen_zip: ~/dados/ASL_Citizen.zip  # opcional: se existir, partições e vídeos da amostra são extraídos dele
-  aparencias: ~/dados/aparencias            # AJUSTE: fotos (meio corpo, de frente) de pessoas que NÃO estão no ASL Citizen
-  fundos: ~/dados/fundos                    # opcional: imagens de fundo para o SMPL-X (vazio = cor sólida)
+paths:
+  work: ~/mt4sl_work                        # keypoints, generated samples and results
+  asl_citizen: ~/data/ASL_Citizen           # ADJUST: ASL Citizen root (contains videos/ and splits/)
+  asl_citizen_zip: ~/data/ASL_Citizen.zip   # optional: if it exists, splits and sample videos are extracted from it
 
 asl_citizen:
-  videos: videos                            # subpasta com os .mp4
+  videos: videos                            # subfolder with the .mp4 files
   splits:
-    treino: splits/train.csv
-    teste: splits/test.csv
-  colunas:                                  # nomes das colunas dos CSVs de partição
-    participante: Participant ID
+    train: splits/train.csv
+    test: splits/test.csv
+  columns:                                  # column names in the split CSVs
+    participant: Participant ID
     video: Video file
-    glosa: Gloss
+    gloss: Gloss
 
-amostra:
-  semente_aleatoria: 2026
-  n_glosas: 10                              # glosas sorteadas
-  sementes_por_glosa: 2                     # vídeos de treino usados como semente (sinalizadores distintos)
-  padrao_ouro_por_glosa: 3                  # vídeos de teste (sinalizadores retidos) por glosa
-  max_referencias_treino_por_glosa: 20      # vídeos de treino usados como referência de novidade e de variação natural
-  glosas: []                                # opcional: lista fixa de glosas (vazio = sorteio)
+sample:
+  random_seed: 2026
+  n_glosses: 10                             # drawn glosses
+  seeds_per_gloss: 2                        # train videos used as seeds (distinct signers)
+  gold_standard_per_gloss: 3                # test videos (held-out signers) per gloss
+  max_train_references_per_gloss: 20        # train videos used as references for novelty and natural variation
+  glosses: []                               # optional fixed gloss list (empty = random draw)
 
-pontos:
-  fps_analise: 15                           # reamostragem para DTW e métricas
-  complexidade_mediapipe: 2
+keypoints:
+  analysis_fps: 15                          # resampling for DTW and metrics
+  mediapipe_complexity: 2
 
-identidades:
-  n_por_semente: 3                          # identidades novas por semente (além do controle sem perturbação)
-  semente_aleatoria: 7
-  perturbacao_pontos:                       # faixas (fração) usadas pela perturbação de pontos (SynLibras)
-    largura_ombros: 0.15
-    braco: 0.15
-    antebraco: 0.15
-    mao: 0.10
-    cabeca: 0.08
-    escala_global: 0.0                      # desligado: zoom e deslocamento são mudanças de câmera (mesma família da RM3),
-    deslocamento_espaco: 0.0                # não do sinalizador, e somem na normalização do ST-GCN. Zerar não muda o resto do sorteio
-    amplitude: 0.20                         # tamanho do movimento dos braços (giro em torno da direção média); sobrevive à normalização
-  ritmo:                                    # deformação temporal não uniforme, duração total preservada
-    amplitude: 0.12
-  smplx_beta:
-    desvio: 1.0                             # betas ~ N(0, desvio²), truncados em ±limite
-    limite: 2.0
-    n_componentes: 10
+identities:
+  n_per_seed: 3                             # new identities per seed (besides the unperturbed control)
+  random_seed: 7
+  # Intensity 2x, calibrated by the sweep (24/11/2026): 20% valid and plausible identities for the ST-GCN.
+  # Same draws as the feasibility run scaled by 2, so factor 1 here equals factor 2 in the old sweep.
+  keypoint_perturbation:                    # ranges (fraction)
+    shoulder_width: 0.30
+    upper_arm: 0.30
+    forearm: 0.30
+    hand: 0.20
+    head: 0.16
+    global_scale: 0.0                       # off: zoom and offset are camera changes (MR3 family), not the signer,
+    offset: 0.0                             # and vanish in the ST-GCN normalization. Zero keeps the other draws intact
+    amplitude: 0.40                         # size of the arm movement (rotation around the mean direction)
+  rhythm:                                   # non-uniform time warp, total duration preserved
+    amplitude: 0.24
+  smplx_beta:                               # only drawn to keep the random stream of the feasibility run
+    std: 1.0
+    limit: 2.0
+    n_components: 10
 
-synlibras:
-  ativo: true
-  repo: ~/ferramentas/SynLibras
-  checkpoint_dir: ~/ferramentas/SynLibras/checkpoints   # deve conter phoenix256_vvix_0/checkpoint_valid.pt
-  nome_rede: phoenix256_vvix_0
-  ambiente_conda: synlibras
-  gpu: 1
-  lote: 6
-  escala_caixa: 3.0   # lado do recorte em larguras de ombro (enquadramento do PHOENIX); apague aparencias_recortadas/ ao mudar
-
-smplx:
-  ativo: true
-  dexavatar_repo: ~/ferramentas/DexAvatar
-  modelo_dir: ~/ferramentas/DexAvatar/SMPLer-X/common/utils/human_model_files   # contém smplx/SMPLX_NEUTRAL.(npz|pkl)
-  uv_obj: ~/ferramentas/DexAvatar/dexavatar_fitting/assets/smplx_uv_new.obj
-  segmentacao_json: ~/ferramentas/smplx_vert_segmentation.json            # cores por parte do corpo (opcional)
-  texturas: ~/dados/texturas_smplx          # opcional: texturas UV (png/jpg); vazio = cores por parte
-  sapiens_checkpoint: ~/ferramentas/DexAvatar/sapiens/lite/torchscript/pose/checkpoints/sapiens_1b/sapiens_1b_coco_wholebody_best_coco_wholebody_AP_727_torchscript.pt2
-  sapiens_lote: 4                           # reduza para 2 se faltar memória na A4000 (16 GB)
-  gpu_ajuste: [0, 1]                        # GPUs físicas do DexAvatar; as sementes alternam entre elas
-  ajustes_paralelos: 4                      # sementes ajustadas ao mesmo tempo (a otimização usa ~1 núcleo, ~1,7 GB de RAM e < 1 GB de GPU)
-  max_sementes: 5                           # o ajuste do DexAvatar é caro: comece com poucas sementes
-  gpu_recuperacao: 1
-  tolerancia_recuperacao_mm: 5.0
-
-blender:
-  executavel: ~/ferramentas/blender-4.2.3-linux-x64/blender
-  motor: CYCLES                             # CYCLES é o mais estável sem tela no WSL
-  amostras: 32
-  gpu: 1
-
-filtro:
-  quantil_novidade: 0.25                    # C1: distância ao treino >= quantil dos sinalizadores retidos
-  quadros_c1: 32                            # quadros do trecho ativo no C1 de pontos; frases: ~32 por sinal
-  quantil_preservacao: 0.95                 # C2: distância à semente <= quantil da variação natural entre sinalizadores
-  fracao_maos: 0.5                          # C2: mãos detectadas em >= esta fração dos quadros em que eram detectadas na semente
+validity:
+  novelty_quantile: 0.25                    # C1: distance to train >= quantile of the held-out signers
+  c1_frames: 32                             # active-segment frames in the keypoint C1; sentences: ~32 per sign
+  preservation_quantile: 0.95               # C2: distance to the seed <= quantile of natural variation between signers
+  hands_fraction: 0.5                       # C2: hands in >= this fraction of the frames where the seed had them
   vjepa:
-    ativo: true
-    modelo: facebook/vjepa2-vitl-fpc64-256
-    quadros: 64
+    enabled: true
+    model: facebook/vjepa2-vitl-fpc64-256
+    frames: 64
     gpu: 1
 
-sut:                                        # cada SUT é um comando que grava um JSON com o top-k
+sut:                                        # each SUT is a command that writes a JSON with its top-k
   i3d:
-    ativo: true                             # validado: top-1 26/30 no padrão-ouro da amostra (artigo: ~63%)
-    entrada: pixels
-    ambiente_conda: mt4sl
-    comando: "python sut_wrapper.py --modelo i3d --video {video} --saida {saida} --topk 3 --codigo ~/ferramentas/ASL-citizen-code --treino ~/dados/ASL_Citizen/splits/train.csv --pesos ~/ferramentas/asl_citizen_pesos/ASL_citizen_I3D_weights.pt"
+    enabled: true                           # validated: top-1 26/30 on the sample gold standard (paper: ~63%)
+    input: pixels
+    conda_env: mt4sl
+    command: "python sut_wrapper.py --model i3d --video {video} --output {output} --topk 3 --code ~/tools/ASL-citizen-code --train ~/data/ASL_Citizen/splits/train.csv --weights ~/tools/asl_citizen_weights/ASL_citizen_I3D_weights.pt"
     gpu: 1
   stgcn:
-    ativo: true                             # validado: top-1 17/30 no padrão-ouro da amostra (artigo: ~59%)
-    entrada: pontos
-    ambiente_conda: mt4sl
-    comando: "python sut_wrapper.py --modelo stgcn --video {video} --saida {saida} --topk 3 --codigo ~/ferramentas/ASL-citizen-code --treino ~/dados/ASL_Citizen/splits/train.csv --pesos ~/ferramentas/asl_citizen_pesos/ASL_citizen_stgcn_weights.pt"
-    comando_pontos: "python sut_wrapper.py --modelo stgcn --pontos {pontos} --saida {saida} --topk 3 --codigo ~/ferramentas/ASL-citizen-code --treino ~/dados/ASL_Citizen/splits/train.csv --pesos ~/ferramentas/asl_citizen_pesos/ASL_citizen_stgcn_weights.pt"   # estratégia de pontos
+    enabled: true                           # validated: top-1 17/30 on the sample gold standard (paper: ~59%)
+    input: keypoints
+    conda_env: mt4sl
+    command: "python sut_wrapper.py --model stgcn --video {video} --output {output} --topk 3 --code ~/tools/ASL-citizen-code --train ~/data/ASL_Citizen/splits/train.csv --weights ~/tools/asl_citizen_weights/ASL_citizen_stgcn_weights.pt"
+    command_keypoints: "python sut_wrapper.py --model stgcn --keypoints {keypoints} --output {output} --topk 3 --code ~/tools/ASL-citizen-code --train ~/data/ASL_Citizen/splits/train.csv --weights ~/tools/asl_citizen_weights/ASL_citizen_stgcn_weights.pt"
     gpu: 1

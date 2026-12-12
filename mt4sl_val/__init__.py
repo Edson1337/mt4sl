@@ -1,2 +1,2 @@
-"""Ambiente de validação das estratégias de geração de sementes do MT4SL (SynLibras x SMPL-X)."""
-__version__ = '0.1.0'
+"""MT4SL seed validation: synthetic novel-signer seeds, validity filter (C1-C3) and SUT runners."""
+__version__ = "0.2.0"

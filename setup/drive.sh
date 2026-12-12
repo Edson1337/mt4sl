@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Workstation <-> Google Drive (rclone). Os dados e os resultados moram no Drive; a workstation só guarda o que está usando.
-#   bash setup/drive.sh baixar   # Drive -> WSL: partições e vídeos da amostra (sem o zip de 43 GB)
-#   bash setup/drive.sh enviar   # WSL -> Drive: pasta de trabalho da workstation (fim de cada turno)
-# Uma vez: sudo apt-get install -y rclone && rclone config  (remote "gdrive", tipo "drive", escopo "drive").
+# Workstation <-> Google Drive (rclone). Data and results live in Drive; the workstation keeps only what is in use.
+#   bash setup/drive.sh pull   # Drive -> WSL: splits and sample videos (not the 43 GB zip)
+#   bash setup/drive.sh push   # WSL -> Drive: the workstation work folder (end of every shift)
+# Once: rclone config  (remote "gdrive", type "drive", scope "drive").
 set -euo pipefail
-REMOTO=${MT4SL_REMOTO:-gdrive:mt4sl}
+REMOTE=${MT4SL_REMOTE:-gdrive:mt4sl}
 case "${1:-}" in
-  baixar) rclone copy "$REMOTO/dados/ASL_Citizen" "$HOME/dados/ASL_Citizen" --progress ;;
-  enviar) rclone copy "$HOME/mt4sl_val_trabalho" "$REMOTO/trabalho_workstation" --progress ;;
-  *) echo "uso: bash setup/drive.sh baixar|enviar"; exit 1 ;;
+  pull) rclone copy "$REMOTE/data/ASL_Citizen" "$HOME/data/ASL_Citizen" --progress ;;
+  push) rclone copy "$HOME/mt4sl_work" "$REMOTE/work_workstation" --progress ;;
+  *) echo "usage: bash setup/drive.sh pull|push"; exit 1 ;;
 esac

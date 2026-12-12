@@ -1,34 +1,27 @@
-# Perfil "colab": sobreposto ao config.yaml quando o notebook roda num ambiente hospedado do Colab (GPU da nuvem).
-# Só aparece aqui o que muda. Ativado por MT4SL_PERFIL=colab (a primeira célula do notebook faz isso sozinha).
-# Os caminhos ~/dados e ~/ferramentas são os mesmos da workstation: o setup/colab.sh monta essa estrutura na VM.
+# "colab" profile: overlaid on config.yaml when the notebook runs on a hosted Colab VM (cloud GPU).
+# Only what changes is here. Enabled by MT4SL_PROFILE=colab (the notebook's first cell does it).
+# ~/data and ~/tools are the same paths as on the workstation: setup/colab.sh builds that layout on the VM.
 
 colab:
-  # Os vídeos do ASL Citizen são dados pessoais (licença da Microsoft Research: "strict confidence", sem repasse a
-  # terceiros). Guardá-los no Drive e processá-los no Colab foi decidido pelo pesquisador em 12/12/2026 (registro em
-  # resultados_locais/decisoes_para_dissertacao.md): pasta privada, não compartilhada, apagada ao fim da pesquisa.
-  # Com false, a amostra do ASL Citizen não é montada neste perfil.
-  asl_citizen_autorizado: true
-  pasta_drive: /content/drive/MyDrive/mt4sl     # resultados persistem aqui; a VM é apagada ao fim da sessão
+  # ASL Citizen videos are personal data (Microsoft Research license: "strict confidence", no sharing with third
+  # parties). Storing them in Drive and processing them on Colab was decided by the researcher on 12/12/2026: private
+  # folder, never shared, deleted at the end of the research. With false, the ASL Citizen sample is refused here.
+  asl_citizen_authorized: true
+  drive_folder: /content/drive/MyDrive/mt4sl      # results persist here; the VM is wiped at the end of the session
 
-pastas:
-  trabalho: /content/drive/MyDrive/mt4sl/trabalho_colab   # separada da workstation: os dois podem rodar ao mesmo tempo
-  asl_citizen_zip: /content/drive/MyDrive/mt4sl/dados/ASL_Citizen.zip
-  # pastas.asl_citizen continua ~/dados/ASL_Citizen: o setup/colab.sh liga esse caminho a mt4sl/dados/ASL_Citizen no Drive
+paths:
+  work: /content/drive/MyDrive/mt4sl/work_colab   # separate from the workstation: both can run at the same time
+  asl_citizen_zip: /content/drive/MyDrive/mt4sl/data/ASL_Citizen.zip
+  # paths.asl_citizen stays ~/data/ASL_Citizen: setup/colab.sh links it to mt4sl/data/ASL_Citizen in Drive
 
-# Uma GPU só na VM do Colab; sem conda (tudo roda no Python do próprio Colab).
-filtro:
+# One GPU on the Colab VM and no conda (everything runs on Colab's own Python).
+validity:
   vjepa:
     gpu: 0
 sut:
   i3d:
-    ambiente_conda: null
+    conda_env: null
     gpu: 0
   stgcn:
-    ambiente_conda: null
+    conda_env: null
     gpu: 0
-
-# Estratégias de vídeo encerradas (resultados negativos registrados); não são instaladas no Colab.
-synlibras:
-  ativo: false
-smplx:
-  ativo: false
