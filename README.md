@@ -65,6 +65,40 @@ bash ~/mt4sl-seed-validation/setup/iniciar_jupyter_colab.sh
 ```
 Copie a URL com `?token=`. No Colab, abra `validacao_sementes.ipynb` (*Arquivo > Fazer upload*), clique em *Conectar > Conectar a um ambiente de execução local* e cole a URL. Rode as células na ordem. A primeira (checagem) mostra em vermelho o que falta.
 
+## Colab com GPU da nuvem (opcional)
+
+O mesmo notebook roda numa VM hospedada do Colab, com o perfil `colab`. O `config.colab.yaml` sobrepõe ao `config.yaml` só o que muda: uma GPU, nenhum conda, SynLibras e SMPL-X desligados e a pasta de trabalho no Drive.
+- A workstation continua funcionando sem mudança nenhuma.
+- As pastas de trabalho são separadas, então dá para rodar um notebook em cada lugar ao mesmo tempo, **em seções diferentes**.
+- Os resultados de cada lugar ficam na sua própria pasta de trabalho. Junte os CSVs no fim.
+
+**Antes de usar com o ASL Citizen**, decida com o orientador se os vídeos podem ir para uma VM do Google.
+- A licença da Microsoft Research não fala em nuvem, mas exige "strict confidence" e proíbe repassar os dados pessoais a terceiros.
+- Enquanto `colab.asl_citizen_autorizado` for `false`, a etapa de amostra recusa rodar no perfil `colab`. Sem essa autorização, use o Colab para o que não envolve esses vídeos: o piloto do agente com LLM local e modelos com outros dados.
+- Se a decisão for sim:
+  - registre-a em `resultados_locais/decisoes_para_dissertacao.md`;
+  - deixe os vídeos numa pasta do Drive que não esteja compartilhada;
+  - apague essa pasta ao fim da pesquisa, junto com a cópia da workstation.
+
+**Uma vez:**
+1. Crie no GitHub um token só de leitura para este repositório.
+2. Guarde o token nos Segredos do Colab (ícone de chave), com o nome `GITHUB_TOKEN`, e libere o acesso do notebook a ele.
+
+**A cada sessão:**
+1. Abra o notebook no Colab e escolha uma GPU em *Ambiente de execução > Alterar o tipo*.
+   - A100, L4 ou T4 funcionam.
+   - A G4 (Blackwell) não funciona com o torch 2.4.1 preso.
+2. Rode a primeira célula de código. Ela monta o Drive, clona ou atualiza o repositório e roda o `setup/colab.sh`.
+3. Na primeira vez da VM, a célula reinicia o kernel: rode-a de novo e siga.
+4. A checagem (seção 0) mostra em vermelho o que falta.
+   - O MediaPipe 0.10.14 exige Python ≤ 3.12. Se o Colab estiver em 3.13, escolha uma versão anterior do ambiente de execução.
+
+**Cuidados:**
+- **A VM é apagada ao fim da sessão.** Só o Drive persiste, e é lá que fica a pasta de trabalho.
+- **No plano Pro, a sessão cai se o navegador fechar,** porque a execução em segundo plano é só do Ultra.
+- **Unidades de computação:** confira o saldo com `colab usage` (Colab CLI) ou na página do Colab.
+- O **Colab CLI** (`uv tool install google-colab-cli`) roda o mesmo notebook pelo terminal: `colab new -s mt4sl --gpu A100` e depois `colab exec -s mt4sl -f validacao_sementes.ipynb`.
+
 ## GPUs e tempo
 
 - **GPUs 0 e 1:** DexAvatar (Sapiens, SMPLer-X, HaMeR e otimização), via `smplx.gpu_ajuste`. A otimização é limitada pela CPU (um núcleo por semente), então `smplx.ajustes_paralelos` sementes rodam juntas; as etapas pesadas rodam uma por GPU de cada vez.

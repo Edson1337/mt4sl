@@ -45,9 +45,24 @@ class Config(dict):
         return p
 
 
-def carregar_config(caminho='config.yaml') -> Config:
+def _mesclar(base, extra):
+    """Sobrepõe `extra` a `base` recursivamente (dicionários se mesclam, o resto é trocado)."""
+    r = dict(base)
+    for k, v in extra.items():
+        r[k] = _mesclar(r[k], v) if isinstance(v, dict) and isinstance(r.get(k), dict) else v
+    return r
+
+
+def carregar_config(caminho='config.yaml', perfil=None) -> Config:
+    """Lê o config.yaml e, se houver perfil (argumento ou MT4SL_PERFIL), sobrepõe config.<perfil>.yaml."""
     with open(caminho, encoding='utf-8') as f:
-        return Config(_expand(yaml.safe_load(f)))
+        dados = yaml.safe_load(f)
+    perfil = perfil or os.environ.get('MT4SL_PERFIL')
+    if perfil:
+        with open(Path(caminho).with_name(f'config.{perfil}.yaml'), encoding='utf-8') as f:
+            dados = _mesclar(dados, yaml.safe_load(f) or {})
+        dados['perfil'] = perfil
+    return Config(_expand(dados))
 
 
 # ------------------------------------------------------------------ arquivos

@@ -1,0 +1,31 @@
+# Perfil "colab": sobreposto ao config.yaml quando o notebook roda num ambiente hospedado do Colab (GPU da nuvem).
+# Só aparece aqui o que muda. Ativado por MT4SL_PERFIL=colab (a primeira célula do notebook faz isso sozinha).
+# Os caminhos ~/dados e ~/ferramentas são os mesmos da workstation: o setup/colab.sh monta essa estrutura na VM.
+
+colab:
+  # Os vídeos do ASL Citizen são dados pessoais (licença da Microsoft Research: "strict confidence", sem repasse a
+  # terceiros). Processá-los numa VM do Google é decisão do pesquisador com o orientador, não do código.
+  # Enquanto for false, a amostra do ASL Citizen não é montada neste perfil.
+  asl_citizen_autorizado: false
+  pasta_drive: /content/drive/MyDrive/mt4sl     # resultados persistem aqui; a VM é apagada ao fim da sessão
+
+pastas:
+  trabalho: /content/drive/MyDrive/mt4sl/trabalho_colab   # separada da workstation: os dois podem rodar ao mesmo tempo
+
+# Uma GPU só na VM do Colab; sem conda (tudo roda no Python do próprio Colab).
+filtro:
+  vjepa:
+    gpu: 0
+sut:
+  i3d:
+    ambiente_conda: null
+    gpu: 0
+  stgcn:
+    ambiente_conda: null
+    gpu: 0
+
+# Estratégias de vídeo encerradas (resultados negativos registrados); não são instaladas no Colab.
+synlibras:
+  ativo: false
+smplx:
+  ativo: false

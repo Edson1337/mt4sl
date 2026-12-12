@@ -14,6 +14,9 @@ from .util import ler_json, ler_video, salvar_json, sha256
 
 # ------------------------------------------------------------------ amostra e pontos
 def etapa_amostra(cfg, refazer=False):
+    if cfg.get('colab') and not cfg['colab'].get('asl_citizen_autorizado'):
+        raise PermissionError('perfil colab: vídeos do ASL Citizen numa VM do Google exigem decisão registrada '
+                              '(colab.asl_citizen_autorizado em config.colab.yaml); ver README, seção Colab')
     destino = cfg.pasta('amostra') / 'manifesto.csv'
     if destino.exists() and not refazer:
         man = pd.read_csv(destino)
