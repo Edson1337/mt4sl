@@ -1,6 +1,11 @@
-# MT4SL seed validation
+# MT4SL: metamorphic testing process for sign language recognition
 
-Seed generation and validation for **MT4SL**, a metamorphic testing process for sign language recognition (SLR) models.
+**MT4SL** is a metamorphic testing (MT) process for sign language recognition (SLR) models. This repository holds:
+- the **test harness** (A3-A8): seeds with novel signers, validity filter, metamorphic relations MR0-MR5, N1 oracle
+  and report (`mt4sl_val/`);
+- the **SUT adaptation agent** (A1-A2): an analyst and a programmer role in a LangGraph graph, inside a constrained
+  harness, that write the adapter connecting a new SUT to the process (`mt4sl_agent/`).
+
 A seed is a test case with a **novel signer**: a signer the model never saw in training.
 
 For keypoint models, a seed is a train video whose keypoints are perturbed with a synthetic signer identity: body
@@ -36,7 +41,7 @@ legacy/                   # frozen video generators (negative results)
 
 1. Copy `setup/wslconfig.example` to `C:\Users\<you>\.wslconfig` and run `wsl --shutdown`. The NVIDIA driver lives on
    Windows only.
-2. Clone this repository into `~/mt4sl-seed-validation` and run, in order: `bash setup/01_base_wsl.sh` (twice: the
+2. Clone this repository into `~/mt4sl` and run, in order: `bash setup/01_base_wsl.sh` (twice: the
    first run installs Miniforge), `bash setup/02_env_mt4sl.sh`, `bash setup/03_suts.sh`.
 3. Data: `bash setup/drive.sh pull` brings the splits and the sample videos from Drive (see below). The first time,
    run `rclone config` and create a remote named `gdrive`.
