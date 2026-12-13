@@ -32,7 +32,6 @@ MUTANTS = {  # defect -> check that must catch it
                                     'def predict_keypoints(p): return _topk(open(p).read().strip(), 1)'), 'equivalence'),
     'no_normalize': (GOOD.replace('def normalize(k): return k\n', ''), 'shape'),
     'not_softmax': (GOOD.replace('0.7]', '7.0]'), 'shape'),
-    'truncated_topk': (GOOD.replace(', [VOCAB[(i + 2) %% 4], 0.1]'.replace('%%', '%'), ''), 'shape'),
     'crashes': (GOOD.replace('def vocabulary(): return VOCAB', 'def vocabulary(): raise RuntimeError("boom")'), 'shape'),
 }
 
@@ -73,7 +72,8 @@ def test_contracts():
     assert list(s.gaps()) == ['weights'] and 'predict_keypoints' in s.required_functions()
     assert 'predict_keypoints' not in InterfaceSpec.model_validate(spec_dict('pixels')).required_functions()
     Output(topk=[('A', 0.6), ('B', 0.3), ('C', 0.1)])
-    for bad in ([('A', 0.6), ('B', 0.4)], [('A', 0.1), ('B', 0.6), ('C', 0.1)], [('A', 3.0), ('B', 1.0), ('C', 0.5)]):
+    Output(topk=[('A', 1.0)])  # a SUT that only gives its answer
+    for bad in ([], [('A', 0.1), ('B', 0.6), ('C', 0.1)], [('A', 3.0), ('B', 1.0), ('C', 0.5)]):
         with pytest.raises(ValidationError):
             Output(topk=bad)
 

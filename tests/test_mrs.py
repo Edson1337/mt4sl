@@ -88,4 +88,5 @@ def test_n1_oracle():
     assert oracle.n1(src, [('A', 0.5), ('B', 0.3), ('C', 0.1)]) == 'kept'
     assert oracle.n1(src, [('B', 0.5), ('C', 0.3), ('A', 0.1)]) == 'weak'
     assert oracle.n1(src, [('B', 0.5), ('C', 0.3), ('D', 0.1), ('A', 0.05)]) == 'strong'
+    assert oracle.n1(src, [('B', 1.0)]) == 'violated' and oracle.n1([('A', 1.0)], [('A', 1.0)]) == 'kept'
     assert oracle.COMPARATORS['N1'] is oracle.n1

@@ -9,9 +9,10 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 class Output(BaseModel):
     """What an adapter returns for one input (as a dict; the harness validates it here).
 
-    N1 (isolated signs): topk. N2 (sequence) and N3 (sentence) come with the R&D system.
+    N1 (isolated signs): topk, best first. A SUT that only exposes its answer gives one entry with score 1.0; the
+    oracle then cannot tell weak from strong violations. N2 (sequence) and N3 (sentence) come with the R&D system.
     """
-    topk: list[tuple[str, float]] = Field(min_length=3)  # the N1 oracle needs the top-3
+    topk: list[tuple[str, float]] = Field(min_length=1)
     sequence: Optional[list[str]] = None
     sentence: Optional[str] = None
     sentence_selected: Optional[bool] = None
