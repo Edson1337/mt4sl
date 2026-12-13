@@ -135,3 +135,23 @@ def run_pipeline(spec, adapter, cfg, name='sut_under_test', conda_env=None, gpu=
     summary = summarize(verdicts) if len(verdicts) else pd.DataFrame()  # A8
     summary.to_csv(out / 'mr_summary.csv', index=False)
     return {'seeds': df, 'verdicts': verdicts, 'summary': summary}
+
+
+def adapter_samples(cfg, man, n=10, extract=None, tag='mediapipe_0.10.14'):
+    """Train videos for validate_adapter: [(video, gloss, keypoints_npz)], one gloss after another, deterministic.
+
+    extract(video, npz) must use the SAME extractor and version as the SUT (injection equivalence); the default is
+    our MediaPipe, which is what the ASL Citizen ST-GCN wrapper uses. `tag` keeps each extractor's files apart.
+    """
+    if extract is None:
+        extract = lambda v, o: K.extract(v, o, complexity=cfg['keypoints']['mediapipe_complexity'])  # noqa: E731
+    train = man[man.role.isin(['seed', 'train_reference']) & man.exists].sort_values(['gloss', 'video_id'])
+    train = train.assign(rank=train.groupby('gloss').cumcount()).sort_values(['rank', 'gloss']).head(n)
+    folder = cfg.folder('keypoints', 'adapter_samples', tag)
+    out = []
+    for r in train.itertuples():
+        f = folder / f'{r.video_id}.npz'
+        if not f.exists():
+            extract(r.path, f)
+        out.append((str(r.path), r.gloss, str(f)))
+    return out

@@ -58,7 +58,9 @@ def validate_adapter(adapter, spec: InterfaceSpec, samples, min_accuracy=0.8, n_
 
     try:  # 1. shape
         tree = ast.parse(Path(adapter).read_text())
-        defined = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+        defined = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}  # defined, imported or assigned
+        defined |= {a.asname or a.name for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+        defined |= {t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
         missing = [f for f in spec.required_functions() if f not in defined]
         if missing:
             return fail('shape', f'missing functions for input_space={spec.input_space.value}: {missing}')

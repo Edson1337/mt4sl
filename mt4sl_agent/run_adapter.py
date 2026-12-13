@@ -4,11 +4,13 @@ Only the standard library here, so it works in any SUT environment. The result g
 """
 import importlib.util
 import json
+import os
 import sys
 
 
 def main(adapter, func, *rest):
     *arg, out = rest
+    sys.path.insert(0, os.path.dirname(os.path.abspath(adapter)))  # helpers next to the adapter
     spec = importlib.util.spec_from_file_location('adapter', adapter)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

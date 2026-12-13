@@ -8,7 +8,7 @@ Required functions (return plain dicts and lists, no custom classes):
 ```python
 def predict_video(video_path: str) -> dict:      # {"topk": [[gloss, probability], ...]}, at least 3, sorted, softmax
 def predict_keypoints(npz_path: str) -> dict:     # only if input_space is keypoints; same output
-def normalize(keypoints): ...                     # only if input_space is keypoints; the model's input space
+def normalize(npz_path: str) -> list:             # only if input_space is keypoints; the model's input as nested lists
 def vocabulary() -> list[str]:                     # class index, in the model's order
 def train_data() -> list[dict]:                    # [{"video", "gloss_or_sequence", "signer"}] of the train split
 ```

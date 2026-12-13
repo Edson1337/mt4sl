@@ -1,0 +1,69 @@
+{
+ "output_level": {
+  "value": "N1",
+  "evidence": [
+   "I3D/aslcitizen_testing.py",
+   "ST-GCN/stgcn_testing.py"
+  ]
+ },
+ "vocabulary_source": {
+  "value": "sorted unique glosses of splits/train.csv, column \"Gloss\" (2731 classes)",
+  "evidence": [
+   "ST-GCN/asl_citizen_dataset_pose.py"
+  ]
+ },
+ "train_data_source": {
+  "value": "splits/train.csv (columns \"Participant ID\", \"Video file\", \"Gloss\")",
+  "evidence": [
+   "README.md"
+  ]
+ },
+ "environment": {
+  "value": "Python 3, torch, opencv, mediapipe (authors: 0.8.11; this study: 0.10.14)",
+  "evidence": [
+   "README.md"
+  ]
+ },
+ "input_space": {
+  "value": "keypoints",
+  "evidence": [
+   "ST-GCN/pose.py"
+  ]
+ },
+ "extractor": {
+  "value": "MediaPipe Holistic (pose 33, right hand 21, left hand 21, face 468; x, y normalized)",
+  "evidence": [
+   "ST-GCN/pose.py"
+  ]
+ },
+ "extractor_version": {
+  "value": "0.8.11",
+  "evidence": [
+   "README.md"
+  ]
+ },
+ "keypoint_layout": {
+  "value": "27 points: pose 0, 2, 5, 11, 12, 13, 14 + selected left and right hand points",
+  "evidence": [
+   "ST-GCN/asl_citizen_dataset_pose.py"
+  ]
+ },
+ "normalization": {
+  "value": "downsample or zero-pad to 128 frames; centre on the mean shoulder midpoint; divide by the mean shoulder width",
+  "evidence": [
+   "ST-GCN/asl_citizen_dataset_pose.py"
+  ]
+ },
+ "weights": {
+  "value": "ASL_citizen_stgcn_weights.pt (release checkpoints_v1)",
+  "evidence": [
+   "ST-GCN/stgcn_testing.py"
+  ]
+ },
+ "run_command": {
+  "value": "python ST-GCN/stgcn_testing.py",
+  "evidence": [
+   "ST-GCN/stgcn_testing.py"
+  ]
+ }
+}

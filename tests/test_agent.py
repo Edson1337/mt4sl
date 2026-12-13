@@ -183,3 +183,24 @@ def test_pipeline_node_gets_generated_or_manual_adapter(tmp_path, samples):
     r = _run(tmp_path, samples, [MUTANTS['crashes'][0]] * 3, pipeline=pipe, manual_adapter='manual.py')
     assert r['adapter_source'] == 'manual' and got[-1] == 'manual.py'
     assert _run(tmp_path, samples, [MUTANTS['crashes'][0]] * 3, pipeline=pipe)['report'] is None
+
+
+def test_reference_adapters_shape_and_metadata(tmp_path, monkeypatch):
+    """The manual ASL Citizen adapters import, expose the contract and read the class index (no torch needed)."""
+    import ast
+    from pathlib import Path
+
+    from mt4sl_agent.validation import call
+    root = Path(__file__).resolve().parents[1] / 'adapters'
+    csv = tmp_path / 'train.csv'
+    rows = ''.join(f'P{i % 7},v{i}.mp4,G{i:04d},x\n' for i in range(2731))  # the wrapper checks the 2731 classes
+    csv.write_text('Participant ID,Video file,Gloss,ASL-LEX Code\n' + rows)
+    monkeypatch.setenv('ASL_CITIZEN_TRAIN', str(csv))
+    for name, space in (('asl_citizen_stgcn.py', 'keypoints'), ('asl_citizen_i3d.py', 'pixels')):
+        tree = ast.parse((root / name).read_text())
+        names = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+        names |= {a.asname or a.name for n in tree.body if isinstance(n, ast.ImportFrom) for a in n.names}
+        assert set(InterfaceSpec.model_validate(spec_dict(space)).required_functions()) <= names
+        vocab = call(root / name, 'vocabulary')
+        assert len(vocab) == 2731 and vocab[:2] == ['G0000', 'G0001']
+        assert call(root / name, 'train_data')[1] == {'video': 'v1.mp4', 'gloss_or_sequence': 'G0001', 'signer': 'P1'}

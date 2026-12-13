@@ -1,0 +1,63 @@
+{
+ "output_level": {
+  "value": "N1",
+  "evidence": [
+   "I3D/aslcitizen_testing.py",
+   "ST-GCN/stgcn_testing.py"
+  ]
+ },
+ "vocabulary_source": {
+  "value": "sorted unique glosses of splits/train.csv, column \"Gloss\" (2731 classes)",
+  "evidence": [
+   "ST-GCN/asl_citizen_dataset_pose.py"
+  ]
+ },
+ "train_data_source": {
+  "value": "splits/train.csv (columns \"Participant ID\", \"Video file\", \"Gloss\")",
+  "evidence": [
+   "README.md"
+  ]
+ },
+ "environment": {
+  "value": "Python 3, torch, opencv, mediapipe (authors: 0.8.11; this study: 0.10.14)",
+  "evidence": [
+   "README.md"
+  ]
+ },
+ "input_space": {
+  "value": "pixels",
+  "evidence": [
+   "I3D/aslcitizen_testing.py"
+  ]
+ },
+ "extractor": {
+  "unknown": true,
+  "justification": "pixel model: no keypoint extractor"
+ },
+ "extractor_version": {
+  "unknown": true,
+  "justification": "pixel model: no keypoint extractor"
+ },
+ "keypoint_layout": {
+  "unknown": true,
+  "justification": "pixel model: no keypoints"
+ },
+ "normalization": {
+  "value": "64 frames (pad with first or last frame), resize and crop to 224, scale to [-1, 1]",
+  "evidence": [
+   "I3D/aslcitizen_dataset.py"
+  ]
+ },
+ "weights": {
+  "value": "ASL_citizen_I3D_weights.pt (release checkpoints_v1)",
+  "evidence": [
+   "I3D/aslcitizen_testing.py"
+  ]
+ },
+ "run_command": {
+  "value": "python I3D/aslcitizen_testing.py",
+  "evidence": [
+   "I3D/aslcitizen_testing.py"
+  ]
+ }
+}

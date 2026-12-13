@@ -56,3 +56,16 @@ def test_video_follow_up_round_trip(tmp_path):
     out = pipeline._video_follow_up(src, 'MR5', 1.5, tmp_path / 'f' / 'MR5_1.5.mp4')
     got, fps = read_video(out)
     assert len(got) == 5 and abs(fps - 30) < 0.1 and got[0].shape == (40, 60, 3)
+
+
+def test_adapter_samples_round_robin_over_glosses(tmp_path):
+    from mt4sl_val.util import Config
+    cfg = Config({'paths': {'work': str(tmp_path)}, 'keypoints': {'mediapipe_complexity': 2}})
+    man = pd.DataFrame({'video_id': [f'v{i}' for i in range(6)], 'gloss': ['A', 'A', 'A', 'B', 'B', 'C'],
+                        'role': ['seed', 'train_reference', 'gold_standard', 'seed', 'train_reference', 'seed'],
+                        'path': [f'/x/v{i}.mp4' for i in range(6)], 'exists': True})
+    calls = []
+    s = pipeline.adapter_samples(cfg, man, n=4, extract=lambda v, o: calls.append(v) or o.write_text('k'))
+    assert [g for _, g, _ in s] == ['A', 'B', 'C', 'A'] and '/x/v2.mp4' not in calls  # no gold standard
+    pipeline.adapter_samples(cfg, man, n=4, extract=lambda v, o: calls.append(v))
+    assert len(calls) == 4  # cached

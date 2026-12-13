@@ -31,6 +31,7 @@ config.yaml               # paths and parameters; config.colab.yaml overlays it 
 sut_wrapper.py            # official ASL Citizen I3D and ST-GCN (systems under test)
 mt4sl_val/                # sample, keypoints, perturbation, validity, sut, vjepa, stages, report, checks,
                           # mrs (metamorphic relations MR0-MR5), oracle (N1) and pipeline (A3-A8 for one SUT)
+adapters/                 # manual reference adapters + reference specs (ASL Citizen I3D and ST-GCN); never shown to the agent
 mt4sl_agent/              # SUT adaptation agent: contracts, constrained tools, validate_adapter, A1-A2 loop, prompts
 setup/                    # installation (WSL: 01, 02, 03; Colab: colab.sh; Drive sync: drive.sh)
 tests/                    # pytest, no GPU needed
