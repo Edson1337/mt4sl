@@ -33,7 +33,7 @@ mt4sl_val/                # sample, keypoints, perturbation, validity, sut, vjep
                           # mrs (metamorphic relations MR0-MR5), oracle (N1) and pipeline (A3-A8 for one SUT)
 adapters/                 # manual reference adapters + reference specs (ASL Citizen I3D and ST-GCN); never shown to the agent
 mt4sl_agent/              # SUT adaptation agent: contracts, constrained tools, validate_adapter, A1-A2 loop, prompts
-setup/                    # installation (WSL: 01, 02, 03; Colab: colab.sh; Drive sync: drive.sh)
+setup/                    # installation (WSL: 01, 02, 03; Colab: colab.sh; OpenHands: 04; Drive sync: drive.sh)
 tests/                    # pytest, no GPU needed
 legacy/                   # frozen video generators (negative results)
 ```
