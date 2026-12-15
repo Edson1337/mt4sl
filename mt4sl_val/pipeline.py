@@ -137,7 +137,7 @@ def run_pipeline(spec, adapter, cfg, name='sut_under_test', conda_env=None, gpu=
     return {'seeds': df, 'verdicts': verdicts, 'summary': summary}
 
 
-def adapter_samples(cfg, man, n=10, extract=None, tag='mediapipe_0.10.14'):
+def adapter_samples(cfg, man, n=10, extract=None, tag='mediapipe_0.10.15'):
     """Train videos for validate_adapter: [(video, gloss, keypoints_npz)], one gloss after another, deterministic.
 
     extract(video, npz) must use the SAME extractor and version as the SUT (injection equivalence); the default is

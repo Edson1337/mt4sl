@@ -19,7 +19,7 @@
   ]
  },
  "environment": {
-  "value": "Python 3, torch, opencv, mediapipe (authors: 0.8.11; this study: 0.10.14)",
+  "value": "Python 3, torch, opencv, mediapipe (authors: 0.8.11; this study: 0.10.15)",
   "evidence": [
    "README.md"
   ]

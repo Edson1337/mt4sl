@@ -9,7 +9,7 @@ Preprocessing reproduces the authors' test code (I3D/aslcitizen_testing.py and S
 their functions whenever possible. Two differences, both documented in the README:
 - I3D: the authors pad videos shorter than 64 frames with the first OR the last frame at random; here always the last
   (deterministic, so the same video gives the same output).
-- ST-GCN: MediaPipe 0.10.14 instead of the authors' 0.8.11 (same Holistic solution).
+- ST-GCN: MediaPipe 0.10.15 instead of the authors' 0.8.11 (same Holistic solution).
 """
 import argparse
 import csv

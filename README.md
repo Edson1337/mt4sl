@@ -54,7 +54,8 @@ legacy/                   # frozen video generators (negative results)
 
 The SUT wrapper reproduces the authors' test preprocessing with two differences:
 - the I3D always pads short videos with the last frame, where the authors pick the first or last frame at random;
-- the ST-GCN uses MediaPipe 0.10.14 instead of 0.8.11.
+- the ST-GCN uses MediaPipe 0.10.15 instead of 0.8.11. (The feasibility study used 0.10.14, which is no longer on PyPI
+  since 12/2026; the reproducibility check in notebook section 8 compares both.)
 
 ## Colab with a cloud GPU (default)
 
@@ -66,7 +67,8 @@ The workstation and Colab use separate work folders, so both can run at the same
   1. Pick a GPU. A100, L4 or T4 work; the G4 (Blackwell) does not work with the pinned torch 2.4.1.
   2. Run the first code cell. It mounts Drive, clones the repository, runs `setup/colab.sh` and restarts the kernel
      the first time. Run it again after the restart.
-- **Python:** MediaPipe 0.10.14 needs Python ≤ 3.12. If Colab is on 3.13, pick an older runtime version.
+- **Python:** MediaPipe 0.10.15 needs Python ≤ 3.12. On a Python 3.13 VM, `setup/colab.sh` creates a Python 3.10 venv
+  (`/content/venv312`) and `setup/colab_run.sh` runs the notebook headless in it (inside `tmux` on the VM).
 - **Sessions:** on the Pro plan a session ends when the browser closes. Check your compute units with `colab usage`
   (Colab CLI).
 

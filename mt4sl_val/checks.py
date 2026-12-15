@@ -39,7 +39,7 @@ def check(cfg) -> pd.DataFrame:
             add('conda environments', e, e in names)
     if cfg.get('colab'):
         v = sys.version_info
-        add('Colab', f'Python {v.major}.{v.minor} (MediaPipe 0.10.14 supports up to 3.12)', v[:2] <= (3, 12),
+        add('Colab', f'Python {v.major}.{v.minor} (MediaPipe 0.10.15 supports up to 3.12)', v[:2] <= (3, 12),
             'on 3.13+, pick an older runtime version')
         add('Colab', 'Google Drive mounted', Path(cfg['colab']['drive_folder']).parent.exists(), cfg['colab']['drive_folder'])
         add('Colab', 'ASL Citizen authorized in the cloud', cfg['colab'].get('asl_citizen_authorized'),
