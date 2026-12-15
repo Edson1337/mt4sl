@@ -12,6 +12,6 @@ original code.
 Even the unperturbed control fails for the I3D, so the cause is the visual domain shift introduced by the generator,
 not the identity.
 
-**To run them,** check out the complete runnable snapshot: `git checkout 57e354d` (main at the end of the feasibility
+**To run them,** check out the complete runnable snapshot: `git checkout 8d4e5d5` (main at the end of the feasibility
 study). The files here import modules that were later renamed, so they do not run from the current tree. SMPL-X and
 MANO require their own licenses and are never versioned.
