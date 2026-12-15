@@ -29,7 +29,7 @@ Read the [README](README.md) first.
 ```bash
 git clone https://github.com/Edson1337/mt4sl.git && cd mt4sl
 uv run --no-project --with pyyaml --with "numpy<2" --with pandas --with pytest --with tqdm \
-  --with opencv-python-headless --with pydantic --with langgraph python -m pytest -q tests
+  --with opencv-python-headless --with pydantic --with langgraph --with openai --with anthropic python -m pytest -q tests
 ```
 
 All tests must pass before you change anything. If one fails on a clean clone, report it.

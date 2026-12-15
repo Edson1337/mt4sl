@@ -8,7 +8,7 @@ conda activate mt4sl
 pip install torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu121
 # pinned: MediaPipe 0.10.14 breaks with protobuf 5 and with numpy 2
 pip install "numpy<2" "protobuf>=4.25.3,<5" mediapipe==0.10.14 "pandas==2.2.3" "matplotlib<3.10" \
-  "opencv-python<4.12" "opencv-contrib-python<4.12" scipy pyyaml tqdm numba pytest pydantic langgraph "huggingface_hub[cli]" \
+  "opencv-python<4.12" "opencv-contrib-python<4.12" scipy pyyaml tqdm numba pytest pydantic langgraph openai anthropic "huggingface_hub[cli]" \
   "transformers>=4.53,<5" accelerate "notebook==6.5.7" ipykernel ipywidgets
 python -m ipykernel install --user --name mt4sl --display-name "mt4sl (WSL)"
 python -c "import mediapipe, torch; print('ok: mediapipe', mediapipe.__version__, '| torch', torch.__version__, '| CUDA', torch.cuda.is_available(), torch.cuda.device_count(), 'GPUs')"

@@ -118,6 +118,19 @@ failed check as feedback; on the third failure it returns a diagnosis and the pr
 harness (A3-A8) with the approved adapter, or with `manual_adapter` after the third failure. The roles are plain
 callables, so the LLM is plugged in later (pilot) and the tests use scripted ones.
 
+**LLM roles.** `mt4sl_agent.llm.make_roles(LLM())` returns the analyst and the programmer backed by a real model.
+Copy `.env.example` to `.env` (git-ignored) and set `AGENT_PROVIDER` (`openrouter`, `openai`, `gemini`, `anthropic`,
+`ollama`, `vllm`), `AGENT_MODEL` and the provider's key; `load_env()` reads it without overriding variables already
+set (Colab Secrets). OpenAI-compatible providers use the `openai` SDK; Anthropic uses its native SDK. `LLM.usage`
+accumulates calls, tokens and cost (cost only where the provider reports it, e.g. OpenRouter).
+
+```python
+from mt4sl_agent.llm import LLM, load_env, make_roles
+load_env()
+analyst, programmer = make_roles(LLM())
+record = run_agent(analyst, programmer, validate, sut_repo, output, blocked_roots=[adapters_dir])
+```
+
 `mt4sl_val.pipeline.run_pipeline(spec, adapter, cfg)` also runs alone (no LLM). It writes `seeds.csv` (with the
 rejection reason), `verdicts.csv` (seed x MR x level, verdict kept/weak/strong) and `mr_summary.csv` (violation
 rates; an MR is effective only above the MR0 noise) under `evaluation/<sut>/`. Agents never read
