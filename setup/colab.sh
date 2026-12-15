@@ -7,11 +7,11 @@ set -euo pipefail
 PY=python
 v=$($PY -c 'import sys; print("%d%02d" % sys.version_info[:2])')
 if [ "$v" -gt 312 ]; then
-  # MediaPipe 0.10.14 stops at Python 3.12 and the Colab CLI cannot pick an older runtime: separate 3.12 venv.
+  # MediaPipe 0.10.14 stops at Python 3.12 and the Colab CLI cannot pick an older runtime: separate 3.10 venv (the workstation version).
   # The notebook then runs headless in it (setup/colab_run.sh), not in Colab's own kernel.
-  echo "Python $($PY -V) is too new for MediaPipe 0.10.14: creating a Python 3.12 venv in /content/venv312"
+  echo "Python $($PY -V) is too new for MediaPipe 0.10.14: creating a Python 3.10 venv (as on the workstation) in /content/venv312"
   command -v uv >/dev/null || pip install -q uv
-  [ -x /content/venv312/bin/python ] || uv venv -q --python 3.12 /content/venv312
+  [ -x /content/venv312/bin/python ] || uv venv -q --python 3.10 /content/venv312
   PY=/content/venv312/bin/python
   uv pip install -q --python $PY pip nbconvert ipykernel
   $PY -m ipykernel install --user --name mt4sl312 >/dev/null  # explicit kernel: Colab's own python3 kernel is 3.13
