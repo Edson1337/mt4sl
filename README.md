@@ -23,6 +23,8 @@ Each seed also gets an unperturbed **control**, which measures the effect of the
 For pixel models, seeds are real held-out signers. Video generators (SynLibras, SMPL-X) were evaluated and closed as
 negative results; see [`legacy/`](legacy/README.md).
 
+New contributors (setup, data rules, writing a SUT adapter): see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Structure
 
 ```
