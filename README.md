@@ -54,7 +54,7 @@ The SUT wrapper reproduces the authors' test preprocessing with two differences:
 - the I3D always pads short videos with the last frame, where the authors pick the first or last frame at random;
 - the ST-GCN uses MediaPipe 0.10.14 instead of 0.8.11.
 
-## Colab with a cloud GPU (optional)
+## Colab with a cloud GPU (default)
 
 The same notebook runs on a hosted Colab VM with the `colab` profile: one GPU, no conda, and the work folder in Drive.
 The workstation and Colab use separate work folders, so both can run at the same time on **different sections**.

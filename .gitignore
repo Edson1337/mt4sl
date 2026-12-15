@@ -17,3 +17,9 @@ MANO_*
 __pycache__/
 .ipynb_checkpoints/
 .venv/
+# English layout and other checkpoints/archives
+work/
+data/
+tools/
+*.ckpt
+*.zip
