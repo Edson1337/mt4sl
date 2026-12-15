@@ -15,6 +15,16 @@ if [ "$v" -gt 312 ]; then
   PY=/content/venv312/bin/python
   uv pip install -q --python $PY pip nbconvert ipykernel
   $PY -m ipykernel install --user --name mt4sl312 >/dev/null  # explicit kernel: Colab's own python3 kernel is 3.13
+  # Colab's /etc/ipython config sets kernel_class=google.colab._kernel.Kernel, absent in this venv: override it on the command line
+  $PY - <<'PYEOF'
+import json, pathlib
+p = pathlib.Path.home() / '.local/share/jupyter/kernels/mt4sl312/kernel.json'
+k = json.loads(p.read_text())
+flag = '--IPKernelApp.kernel_class=ipykernel.ipkernel.IPythonKernel'
+if flag not in k['argv']:
+    k['argv'].append(flag)
+p.write_text(json.dumps(k, indent=1))
+PYEOF
 fi
 # same versions as the workstation; torch 2.4.1+cu121 does not run on Blackwell GPUs (G4)
 $PY -m pip install -q torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu121
