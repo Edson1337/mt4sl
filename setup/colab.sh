@@ -15,14 +15,16 @@ if [ "$v" -gt 312 ]; then
   PY=/content/venv312/bin/python
   uv pip install -q --python $PY pip nbconvert ipykernel
   $PY -m ipykernel install --user --name mt4sl312 >/dev/null  # explicit kernel: Colab's own python3 kernel is 3.13
-  # Colab's /etc/ipython config sets kernel_class=google.colab._kernel.Kernel, absent in this venv: override it on the command line
+  # Colab's IPython config (system dirs and ~/.ipython) loads google.colab, which is not in this venv:
+  # the kernel skips every system config dir and uses a clean IPYTHONDIR
   $PY - <<'PYEOF'
-import json, pathlib
+import json, pathlib, sys
 p = pathlib.Path.home() / '.local/share/jupyter/kernels/mt4sl312/kernel.json'
 k = json.loads(p.read_text())
-flag = '--IPKernelApp.kernel_class=ipykernel.ipkernel.IPythonKernel'
-if flag not in k['argv']:
-    k['argv'].append(flag)
+launch = ('import IPython.core.application as a; a.SYSTEM_CONFIG_DIRS[:] = []; a.ENV_CONFIG_DIRS[:] = []; '
+          'from ipykernel.kernelapp import launch_new_instance; launch_new_instance()')
+k['argv'] = [sys.executable, '-c', launch, '-f', '{connection_file}']
+k['env'] = {'IPYTHONDIR': '/content/.ipython_mt4sl'}
 p.write_text(json.dumps(k, indent=1))
 PYEOF
 fi
