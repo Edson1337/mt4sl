@@ -42,7 +42,9 @@ def extract(video, output=None, complexity=2, frames=None, static=False):
     data = dict(pose=pose, lh=lh, rh=rh, face=face, w=w, h=h, fps=fps)
     if output:
         Path(output).parent.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(output, **data)
+        tmp = Path(output).with_suffix('.tmp.npz')  # atomic: an interrupted run never leaves a truncated .npz
+        np.savez_compressed(tmp, **data)
+        tmp.replace(output)
     return data
 
 

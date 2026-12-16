@@ -1,6 +1,7 @@
 """Notebook stages. Each stage writes its results to disk and skips what is already done (resumable)."""
 from __future__ import annotations
 
+import zipfile
 import time
 from pathlib import Path
 
@@ -37,9 +38,11 @@ def stage_keypoints(cfg, videos: pd.DataFrame | list, subfolder='original'):
     kps = {}
     for vid, path in tqdm(items, desc=f'keypoints ({subfolder})'):
         f = folder / f'{vid}.npz'
-        if not f.exists():
+        try:
+            kps[vid] = keypoints.load(f)
+        except (OSError, ValueError, EOFError, KeyError, zipfile.BadZipFile):  # missing, or truncated by an older interrupted run
             keypoints.extract(path, f, complexity=cfg['keypoints']['mediapipe_complexity'])
-        kps[vid] = keypoints.load(f)
+            kps[vid] = keypoints.load(f)
     return kps
 
 
